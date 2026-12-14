@@ -22,7 +22,7 @@ let shotCooldown = 0;
 function firePlayerShot() {
   const move=findFinalBoss()?.move;
   if(impactBuried())return false;
-  if (gameState !== "play" || inBombPhase() || move==="warning" || move?.startsWith("finish") || player.hp <= 0 ||
+  if (gameState !== "play" || (inBombPhase() && !forgeWallShotMode() && !forgeLastBombMode()) || move==="warning" || move?.startsWith("finish") || player.hp <= 0 ||
       isPetrified(player) || shotCooldown > 1e-9) return false;
   const cx = player.x + player.w / 2, cy = player.y + player.h / 2;
   const a = mouse.active && Math.hypot(mouse.x - cx, mouse.y - cy) > 1
@@ -36,6 +36,7 @@ function firePlayerShot() {
 
 function createBullet(cx, cy, angle, options = {}) {
   const { owner = "player", ownerId = PLAYER_ID, type = "normal", speed = BULLET_SPEED } = options;
+  if(owner==="enemy"&&options.stageShot!==false)queueStage2Shot(options.stageShot??(type==="normal"?"danmaku":"quiet"));
   return {
     x: cx - BULLET_SIZE / 2, y: cy - BULLET_SIZE / 2,
     w: BULLET_SIZE, h: BULLET_SIZE,
@@ -149,15 +150,16 @@ function healBulletOwner(b, lostHp) {
 
 // trueなら反射。以後の判定は次のフレームに回して二重判定を防ぐ。
 function collideBullet(b) {
+  if(activeStage===2&&forgeInterceptBullet(b))return !!b.forgeReturn&&b.alive;
   if(activeStage===2&&impactInterceptBellBullet(b))return false;
   if(b.impactLesson)return false;
   if (b.owner === "enemy") {
-    if (isBombActive() && activeShields.some(orb => aabb(b, orb.sweep || orb))) {
+    if (isBombActive() && !b.forgeKey && activeShields.some(orb => aabb(b, orb.sweep || orb))) {
       b.alive = false;
       return false;
     }
     if (impactBuried())return false;
-    if ((!b.impactNoReflect || impactCharged()) && b.lastShield <= 0 && player.hp > 0 && !isBombActive()) {
+    if (!b.forgeKey && !b.forgeSweep && !b.forgeRain && (!b.impactNoReflect || b.shieldErases || impactCharged()) && b.lastShield <= 0 && player.hp > 0 && !isBombActive()) {
       const orb = activeShields.find(orb => aabb(b, orb));
       if (orb) {
         if(b.impactNoReflect){
@@ -167,7 +169,7 @@ function collideBullet(b) {
         return true;
       }
     }
-    if (player.hp <= 0 || !aabb(b, b.danmaku ? endurancePlayerHitbox() : player)) return false;
+    if (b.forgeKey || player.hp <= 0 || !aabb(b, b.forgeOfuda ? endurancePlayerHitbox(8) : b.danmaku ? endurancePlayerHitbox() : player)) return false;
     b.alive = false;
     if (b.type === "petrify") applyPetrify(player);
     else healBulletOwner(b, damagePlayer(b.damage));
@@ -236,7 +238,9 @@ function updateBullets(dt) {
   shotCooldown = Math.max(0, shotCooldown - dt);
   for (const b of [...bullets]) {
     if (!b.alive) continue;
+    if(b.forgeReturn){updateForgeReturn(b,dt);if(!b.alive)continue;}
     const speed = Math.hypot(b.vx, b.vy);
+    const edge=b.forgeWideEntry?187:b.forgeDot?96:BULLET_EDGE_MARGIN;
     if (speed === 0) continue;
     if (b.isBouncing) {
       b.x = Math.max(0, Math.min(WORLD.width - b.w, b.x));
@@ -250,7 +254,7 @@ function updateBullets(dt) {
       b.reflectCooldown = Math.max(b.lastShield, b.lastEnemy);
 
       let elapsed = step;
-      const limited = !b.isBouncing && b.owner === "player";
+      const limited = !b.isBouncing && b.owner === "player" && !b.forgeReturn;
       if (limited) elapsed = Math.min(elapsed, Math.max(0, (BULLET_MAX_DISTANCE - b.travelDistance) / speed));
       if (b.isBouncing) elapsed = Math.min(elapsed, b.lifeTimer);
 
@@ -264,8 +268,8 @@ function updateBullets(dt) {
         bounceAtWalls(b);
         b.lifeTimer -= elapsed;
         if (b.lifeTimer <= 1e-9) b.alive = false;
-      } else if (b.x + b.w < -BULLET_EDGE_MARGIN || b.x > WORLD.width + BULLET_EDGE_MARGIN ||
-                 b.y + b.h < -BULLET_EDGE_MARGIN || b.y > WORLD.height + BULLET_EDGE_MARGIN) {
+      } else if (b.x + b.w < -edge || b.x > WORLD.width + edge ||
+                 b.y + b.h < -(b.forgeWideEntry?38:BULLET_EDGE_MARGIN) || b.y > WORLD.height + BULLET_EDGE_MARGIN) {
         b.alive = false;
       }
       if (b.alive && collideBullet(b)) break;
@@ -275,10 +279,26 @@ function updateBullets(dt) {
   bullets = bullets.filter((b) => b.alive);
 }
 
+function drawForgeGrains(){
+  for(let i=0;i<3;i++){
+    ctx.fillStyle=FORGE_LINE_COLORS[i];
+    for(const r of [2.6,1.05]){
+      if(r<2)ctx.fillStyle="#efffff";
+      ctx.beginPath();
+      for(const b of bullets){
+        if(!b.alive||b.forgeBeam!==i)continue;
+        const x=b.x+b.w/2,y=b.y+b.h/2;
+        ctx.moveTo(x+r,y);ctx.arc(x,y,r,0,Math.PI*2);
+      }
+      ctx.fill();
+    }
+  }
+}
 function drawBullets() {
   ctx.save();
+  if(activeStage===2&&bullets.some(b=>b.forgeBeam!==undefined))drawForgeGrains();
   for (const b of bullets) {
-    if (!b.alive) continue;
+    if (!b.alive || b.forgeBeam!==undefined) continue;
     const x = b.x + b.w / 2, y = b.y + b.h / 2;
     const color = b.type === "normal" && !b.wasHostile
       ? "#ffd166" : BULLET_STYLES[b.type].color;
@@ -293,7 +313,28 @@ function drawBullets() {
       ctx.stroke();
     }
     ctx.fillStyle = color;
-    if(b.impactStyle){
+    if(b.forgeOfuda){
+      ctx.save();ctx.translate(x,y);ctx.rotate(Math.atan2(b.vy,b.vx)-Math.PI/2);
+      ctx.fillStyle=b.forgeTint;ctx.fillRect(-4,-7,8,14);
+      ctx.strokeStyle="#fff2df";ctx.lineWidth=1;ctx.strokeRect(-3.5,-6.5,7,13);
+      ctx.fillStyle="#55294e";ctx.fillRect(-1,-3,2,7);ctx.fillRect(-2,3,4,1);
+      ctx.restore();
+    }else if(b.forgeReturn){
+      ctx.strokeStyle="#63fff6ae";ctx.lineWidth=2.5;
+      ctx.beginPath();ctx.moveTo(x-b.vx*.023,y-b.vy*.023);ctx.lineTo(x,y);ctx.stroke();
+      ctx.fillStyle="#d8fffa";ctx.beginPath();ctx.arc(x,y,2.8,0,2*Math.PI);ctx.fill();
+    }else if(b.forgeKey){
+      ctx.save();ctx.translate(x,y);
+      ctx.shadowColor="#ffc76b";ctx.shadowBlur=17;
+      ctx.fillStyle="#ffe291";ctx.strokeStyle="#fff5d0";ctx.lineWidth=2.2;
+      ctx.beginPath();ctx.moveTo(0,-13);ctx.lineTo(13,0);ctx.lineTo(0,13);ctx.lineTo(-13,0);ctx.closePath();ctx.fill();ctx.stroke();
+      ctx.shadowBlur=0;ctx.strokeStyle="#d48b35";ctx.beginPath();ctx.arc(0,0,17,0,Math.PI*2);ctx.stroke();
+      ctx.fillStyle="#643e26";ctx.textAlign="center";ctx.font="bold 16px system-ui";ctx.fillText(b.forgeKeyMark||"撃",0,5.5);ctx.restore();
+    }else if(b.forgeDot){
+      ctx.fillStyle=b.forgeTint||(b.danmaku==="aim"?"#ff8db6":"#81edff");
+      ctx.beginPath();ctx.arc(x,y,b.w*.58,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle="#fff6f9";ctx.beginPath();ctx.arc(x,y,b.w*.23,0,Math.PI*2);ctx.fill();
+    }else if(b.impactStyle){
       ctx.fillStyle=b.owner==="player"?"#9ff8ff":b.impactStyle==="bell"?"#d3a5ff":"#ffe09b";
       ctx.beginPath();ctx.arc(x,y,b.w/2,0,Math.PI*2);ctx.fill();
       if(b.impactStyle==="bell"){ctx.strokeStyle="#331346";ctx.lineWidth=1;ctx.stroke();}

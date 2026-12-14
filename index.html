@@ -118,9 +118,17 @@
       <div class="viewport">
         <canvas id="stage" width="640" height="360" tabindex="0" aria-label="踏破の対戦画面"></canvas>
         <div id="pauseActions" class="pause-actions" role="group" aria-label="一時停止メニュー" hidden>
-          <button id="pauseResume" type="button">つづける</button>
-          <button id="pauseTitle" type="button">タイトルに戻る</button>
-          <p>途中の対戦を終了します。保存済みの進捗は残ります。</p>
+          <h2>PAUSE</h2>
+          <div class="pause-volume" role="group" aria-label="音量">
+            <label for="pauseBgmVolume"><b>BGM</b><input type="range" id="pauseBgmVolume" min="0" max="100" step="1" value="26"><output id="pauseBgmValue" for="pauseBgmVolume">26%</output></label>
+            <label for="pauseSeVolume"><b>SE</b><input type="range" id="pauseSeVolume" min="0" max="100" step="1" value="100"><output id="pauseSeValue" for="pauseSeVolume">100%</output></label>
+          </div>
+          <div class="pause-buttons">
+            <button id="pauseResume" type="button">つづける (P)</button>
+            <button id="pauseSoundSample" type="button">♪ SEを試聴</button>
+            <button id="pauseTitle" type="button">タイトルに戻る</button>
+          </div>
+          <p>タイトルに戻ると、途中の対戦は終了します。</p>
         </div>
       </div>
       <div class="quick">
@@ -173,6 +181,7 @@
     <script src="arenaUI.js"></script>
     <script src="impactStage.js"></script>
     <script src="stage2Skills.js"></script>
+    <script src="forgeBoss.js"></script>
     <script src="wardrobe.js"></script>
     <script src="campaign.js"></script>
     <script src="main.js"></script>

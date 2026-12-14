@@ -17,10 +17,14 @@ const stageUI = (() => {
   function getCue(enemy, final, laser) {
     if(gameState==="title") return ["READY","踏む・守る・撃つ","稽古の門番で、まず3つの攻撃を試そう。","#82f4cf","intro"];
     if(gameState==="win") return [activeStage===2?"STAGE 02 CLEAR":"STAGE 01 CLEAR",activeStage===2?IMPACT_TITLE+"を突破":"原点の連戦を踏破",campaignUI.isTestRun()?"DEV：保存なし。Enter または画面クリックで戻る。":"コイン＋1。Enter または画面クリックでステージ画面へ。","#ffc978","result"];
-    if(gameState==="gameover") return ["RETRY","もう一度挑戦","Enter または画面クリックで、このステージの最初から。","#ff9691","result"];
+    if(gameState==="gameover") return ["RETRY","もう一度挑戦",(campaignUI.isTestRun()&&retryRound>1)?"Enter または画面クリックで、選んだ敵から再開。":"Enter または画面クリックで、このステージの最初から。","#ff9691","result"];
     if(gameState==="pause") return ["PAUSE","一時停止","Pキーで対戦に戻る。","#ffc978","pause"];
     if(activeStage===2){
       const data=getEnemyType();
+      if(enemy?.type==="impactForge"){
+        const [title,tip]=forgeCue(enemy);
+        return ["STAGE 02 BOSS",title,tip,data.color,"hazard"];
+      }
       if(enemy?.type==="impactChime"){
         const [title,tip]=impactChimeGuide(enemy);
         return ["共鳴 "+(enemy.maxHp-enemy.hp)+" / "+enemy.maxHp,title,tip,data.color,"impact"];

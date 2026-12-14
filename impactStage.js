@@ -10,7 +10,8 @@ const IMPACT_OPPONENTS=[
   ["impactBrace","受け身箱","#ff9980",44,0,"追尾刃は盾かショットで消せる。足を上げたら衝撃で崩し、踏み・銃・盾。"],
   ["impactSeam","すきま渡り","#92b8ff",44,40,"敵と同じ区画から衝撃。時間が経つと大玉が増える。青い輪はワープ予告。"],
   ["impactBud","天井花の番人","#f68cbb",52,0,"中央の金色の蕾は固定。番人がその真下に近づくタイミングで急降下。"],
-  ["impactChime","跳弾の鳴子","#ffc276",42,0,"場所はどこでもOK。ジャンプして S / ↓ で急降下、着地の衝撃波3回で突破。紫弾は反射不可。撃つと弾消し壁が3秒出る。"]
+  ["impactChime","跳弾の鳴子","#ffc276",42,0,"場所はどこでもOK。ジャンプして S / ↓ で急降下、着地の衝撃波3回で突破。紫弾は反射不可。撃つと弾消し壁が3秒出る。"],
+  ["impactForge","双門の炉守","#70c8cc",64,0,"第1形態は弾幕を耐える。第2形態は金色弾を撃って防壁を展開。追尾反撃かショット100発で装甲を剥がし、地上のコアに5ダメージ。最終形態は左右からの踏圧で指定どおり回す。"]
 ].map(([type,name,color,size,speed,hint])=>({type,name,color,size,speed,hp:3,hint}));
 
 const IMPACT_RANGE=196, IMPACT_HEAVY_RANGE=278, IMPACT_HEAVY_HEIGHT=176, IMPACT_SPEED=690, IMPACT_TURN=.26;
@@ -29,6 +30,7 @@ function initImpactEnemy(e){
     jumpV:0,lifted:false,channel:0,shower:0,budPattern:0,bellTimer:IMPACT_BELL_START,lesson:0,seamOrbs:0,nextOrb:.82,rolls:0,armor:3,
     facing:-1,wait:1.24,windup:0,swing:0,tell:0,nextDisc:.85});
   if(e.type==="impactMole"){e.molePhase=0;e.moleStomps=0;impactRespawnDecoys(e);}
+  if(e.type==="impactForge")initForgeBoss(e);
   if(e.type==="impactLesson")e.x=478;
   if(e.type==="impactChime"){e.chimeFirst=true;e.chimeWallMade=false;}
   if(e.type==="impactArmor")e.chains=IMPACT_CHAIN_ROOTS.map(([x,y])=>({x,y,hp:IMPACT_CHAIN_HP,flash:0}));
@@ -44,7 +46,7 @@ function impactRespawnDecoys(e){
     vx:(i%2===0?1:-1)*(42+i*4),wait:.45+i*.12
   }));
 }
-function impactHitboxOpen(e){return e.type!=="impactLesson"&&(e.type!=="impactMole"||e.open>0);}
+function impactHitboxOpen(e){return e.type!=="impactLesson"&&(e.type!=="impactMole"||e.open>0)&&(e.type!=="impactForge"||forgeIsOpen(e));}
 function onImpactLanding(x,height=0){
   if(activeStage!==2||impact.cooldown>0||gameState!=="play")return;
   const heavy=height>=IMPACT_HEAVY_HEIGHT;
@@ -67,13 +69,15 @@ function onImpactLanding(x,height=0){
 }
 function impactRoll(e,dir){e.turnDir=dir;e.face=(e.face+dir+4)%4;e.turn=IMPACT_TURN;}
 function impactDamage(e,n,source){
+  if(e.type==="impactForge")return forgeCoreDamage(e,n,source);
   if(!e.alive||e.hitTimer>0||n<=0)return 0;
   const weak=e.turn<=0&&e.face===0;
   const valid=e.type==="impactFace"||e.type==="impactSeam"?source==="stomp"&&weak:
     e.type==="impactMole"||e.type==="impactBrace"?e.open>0&&["stomp","bullet","shield","reflected"].includes(source):
     e.type==="impactArmor"?source==="stomp"&&e.armor===0:
     e.type==="impactSpring"?source==="bullet"&&e.lifted:
-    e.type==="impactChime"?source==="resonance":e.type==="impactBud"?source==="bud":false;
+    e.type==="impactChime"?source==="resonance":e.type==="impactBud"?source==="bud":
+    false;
   if(!valid)return 0;
   e.hp--;e.hitTimer=.22;
   createHitEffect(impactCenter(e),e.y+e.h/2);
@@ -92,6 +96,10 @@ function impactAcceptWave(e,w){
   if(e.turn>0)return;
   const cx=impactCenter(e),dir=w.x<cx?1:-1;
   switch(e.type){
+    case "impactForge":
+      if(e.phase==="cube"&&e.cube.last?.stage==="down")forgeLastImpact(e);
+      else if(e.phase==="cube"&&Math.abs(cx-w.x)>=19)forgeCubeTurn(e,dir);
+      break;
     case "impactFace":
     case "impactSeam":
       impactRoll(e,dir);if(e.face===0)playSfx("chargeHigh");break;
@@ -125,6 +133,7 @@ function impactAcceptWave(e,w){
 function updateImpactEnemy(e,dt){
   e.elapsed+=dt;
   for(const k of ["turn","open","recover","action","hitTimer","swing"])e[k]=Math.max(0,e[k]-dt);
+  if(e.type==="impactForge"){updateForgeBoss(e,dt);return;}
   updateImpactSpecialEnemy(e,dt);
   if(!e.alive)return;
   if(e.type==="impactDice"){updateImpactDice(e,dt);if(!e.alive)return;}
@@ -210,7 +219,7 @@ function updateImpact(dt){
     if(impact.bellWall.time<=0)impact.bellWall=null;
   }
   updateImpactHazards(e,dt);
-  if(e.type==="impactBud")updateImpactCanopy(e,dt);
+
 }
 
 const IMPACT_CORNERS=[[43,46],[597,46],[43,272],[597,272]];
@@ -319,7 +328,7 @@ function impactTryShootHazard(b){
 function impactBellWallRect(w){return {x:w.x-7,y:0,w:14,h:floor.y};}
 function impactInterceptBellBullet(b){
   if(b.owner==="enemy"){
-    if(impact.bellWall&&aabb(b,impactBellWallRect(impact.bellWall))){
+    if(!b.forgeKey&&impact.bellWall&&aabb(b,impactBellWallRect(impact.bellWall))){
       b.alive=false;createReflectEffect(b.x+b.w/2,b.y+b.h/2,true);return true;
     }
     return false;
@@ -438,11 +447,11 @@ function updateImpactHazards(e,dt){
   for(const h of impact.hazards){
     if(h.dead)continue;
     const prev=h.t;h.t+=dt;if(h.t<0)continue;
-    const step=h.t-Math.max(0,prev);
+    const step=h.t-Math.max(0,prev); if(!h.sounded&&["seamOrb","spear","ground","slash","disc"].includes(h.kind)){h.sounded=true;queueStage2Shot(h.kind==="spear"||h.kind==="slash"?"sweep":"quiet");}
     if(h.kind==="seamOrb"){
       updateImpactSeamOrb(h,step);
     }else if(h.kind==="spear"){
-      if(prev<0)playSfx("wave",{volume:.35});
+
       const py=h.y;h.y-=575*step;
       if(!h.spent&&aabb(player,{x:h.x-6,y:h.y,w:12,h:py-h.y+39})&&damagePlayer(1)>0)h.spent=true;
       if(h.y<-43)h.dead=true;
@@ -506,6 +515,7 @@ function drawImpactWorld(){
   drawImpactHazards(e);
   if(e?.type==="impactArmor"&&e.armor>0)drawImpactChains(e);
   if(e?.type==="impactChime")drawImpactChimeGuide(e);
+  if(e?.type==="impactForge")drawForgeArena(e);
   if(impact.bellWall){
     const {x,y,w,h}=impactBellWallRect(impact.bellWall);
     ctx.globalAlpha=Math.min(1,impact.bellWall.time/.30);
@@ -572,6 +582,7 @@ function drawImpactChimeGuide(e){
   ctx.restore();
 }
 function drawImpactEnemy(e){
+  if(e.type==="impactForge"){drawForgeBoss(e);return;}
   const x=e.x+e.w/2;
   if(e.type==="impactMole"&&e.open===0){
     drawImpactMound(x);
@@ -807,8 +818,14 @@ function updateImpactCanopy(e,dt){
   for(const d of impact.drops){
     const prev=d.t;
     d.t+=dt;if(d.t<0){next.push(d);continue;}
-    if(d.life!==undefined&&d.t>=d.life)continue;
+    if(d.life!==undefined&&d.t>=d.life)continue; if(!d.sounded){d.sounded=true;queueStage2Shot(d.kind==="gold"?"sweep":"quiet");}
     const step=d.t-Math.max(0,prev),oldX=d.x,oldY=d.y;d.x+=d.vx*step;d.y+=d.vy*step;
+    const rect={x:Math.min(d.x,oldX)-d.r,y:Math.min(d.y,oldY)-d.r,
+      w:Math.abs(d.x-oldX)+d.r*2,h:Math.abs(d.y-oldY)+d.r*2};
+    if(d.kind==="gold"&&d.vx===0&&aabb(rect,e)){impactDamage(e,1,"bud");if(!e.alive)return;continue;}
+    if(activeShields.some(orb=>aabb(rect,orb.sweep||orb))){
+      createReflectEffect(d.x,d.y,true);playSfx("reflect");continue;
+    }
     if(d.burst&&d.t>=d.burst){
       for(let i=0;i<6;i++){
         const a=(i+.25)*Math.PI/3;
@@ -817,10 +834,6 @@ function updateImpactCanopy(e,dt){
       impactRing(d.x,d.y,31,.29,"#c8a5ff");
       continue;
     }
-    const rect={x:Math.min(d.x,oldX)-d.r,y:Math.min(d.y,oldY)-d.r,
-      w:Math.abs(d.x-oldX)+d.r*2,h:Math.abs(d.y-oldY)+d.r*2};
-    // Only the gold, vertical seed hurts the moving enemy; all types threaten the player.
-    if(d.kind==="gold"&&d.vx===0&&aabb(rect,e)){impactDamage(e,1,"bud");if(!e.alive)return;continue;}
     if(aabb(rect,player)&&damagePlayer(1)>0)continue;
     if(d.x>=-16&&d.x<=WORLD.width+16&&d.y>=-16&&d.y<floor.y+12&&d.t<3.2)next.push(d);
   }

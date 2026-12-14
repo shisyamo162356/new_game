@@ -43,6 +43,7 @@ const campaignUI = (() => {
   }
   function renderStages(){
     const prev=rail.scrollLeft;
+    const createStageLabel=label;
     rail.replaceChildren();
     for(let id=1;id<=stageCount;id++){
       const normalOpen=unlocked(id), open=normalOpen||developerEnabled, cleared=progress.cleared.includes(id);
@@ -58,7 +59,19 @@ const campaignUI = (() => {
       if(playable){
         const start=document.createElement("button");start.type="button";start.id=id===1?"launchStage":"launchStage2";
         start.textContent=cleared?"もう一度挑戦":id===2?"試作ステージに挑戦":"挑戦する";
-        start.addEventListener("click",()=>{if(gameState==="title"&&screen==="stages"&&(unlocked(id)||developerEnabled)) startGame(id);});
+        if(developerEnabled){
+          const wrap=createStageLabel("label","開発者モード：開始する敵","dev-round-picker");
+          const pick=document.createElement("select");
+          (id===1?ENEMY_TYPES:IMPACT_OPPONENTS).forEach((enemy,i)=>{
+            const option=createStageLabel("option",pad(i+1)+" / "+enemy.name);
+            option.value=String(i+1);pick.append(option);
+          });
+          wrap.append(pick);card.append(wrap);
+          start.textContent="選んだ敵から開始";
+          start.addEventListener("click",()=>{if(gameState==="title"&&screen==="stages"&&developerEnabled)startGame(id,Number(pick.value));});
+        }else{
+          start.addEventListener("click",()=>{if(gameState==="title"&&screen==="stages"&&unlocked(id))startGame(id);});
+        }
         card.append(start);
       }
       rail.append(card);
@@ -175,6 +188,7 @@ const campaignUI = (() => {
   $("stageNext").addEventListener("click",()=>moveRail(1));
   rail.addEventListener("scroll",scrollButtons,{passive:true});
   rail.addEventListener("keydown",e=>{
+    if(e.target.closest?.("select"))return;
     if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();moveRail(e.key==="ArrowLeft"?-1:1);}
   });
   window.addEventListener("resize",scrollButtons);
@@ -276,6 +290,7 @@ const campaignUI = (() => {
   return {
     show,
     begin(stage){runStage=stage;rewarded=false;testRun=developerEnabled;show("combat");},
+    isDeveloperEnabled(){return developerEnabled;},
     isTestRun(){return testRun;},
     hasSkill(id){return skillIds.has(id)&&loadout().equippedSkills.includes(id);},
     cosmetics(){return loadout().outfit;},

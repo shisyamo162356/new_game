@@ -38,7 +38,7 @@ function isBombActive() {
 
 function inBombPhase() {
   return enemies.some(e => e.alive &&
-    (e.type === "enduranceBoss" || (e.type === "finalBoss" && finalIsSurvival(e))));
+    (e.type === "enduranceBoss" || (e.type === "finalBoss" && finalIsSurvival(e)) || (e.type==="impactForge"&&(e.phase==="survival"||forgeLastBombMode()))));
 }
 
 function useShieldBomb() {

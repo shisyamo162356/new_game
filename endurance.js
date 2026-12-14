@@ -28,8 +28,7 @@ function enduranceBoss() {
   return enemies.find(e => e.alive && e.type === "enduranceBoss");
 }
 
-function endurancePlayerHitbox() {
-  const size = ENDURANCE_HIT_SIZE;
+function endurancePlayerHitbox(size = ENDURANCE_HIT_SIZE) {
   return { x: player.x + (player.w - size) / 2, y: player.y + (player.h - size) / 2, w: size, h: size };
 }
 
@@ -187,7 +186,7 @@ function drawEnduranceBoss(e) {
 }
 
 function drawEnduranceHitbox() {
-  if (!enduranceBoss() && !finalHasDanmaku()) return;
+  if (!enduranceBoss() && !finalHasDanmaku() && !forgeBoss()) return;
   const h = endurancePlayerHitbox();
   ctx.save();
   ctx.fillStyle = "#fff8ec";

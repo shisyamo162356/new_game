@@ -60,3 +60,7 @@
 #wardrobeStatus:empty,#shopStatus:empty{display:none}
 @media(max-width:760px){.ward-layout{grid-template-columns:1fr}.ward-preview canvas{max-width:228px}}
 @media(min-width:641px) and (max-width:820px){.front-nav button{padding-right:22px}.front-nav i{right:6px}}
+
+.dev-round-picker{display:grid;gap:5px;color:#a5f5e7;font-size:.8rem;min-width:0}
+.dev-round-picker select{min-width:0;width:100%;padding:.55rem;background:#15233a;color:#f3f7ff;border:1px solid #4a718d;border-radius:6px;font:inherit}
+.dev-round-picker select:focus-visible{outline:2px solid #9df5e5;outline-offset:2px}

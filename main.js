@@ -2,13 +2,15 @@
 
 let gameState = "title";
 let activeStage = 1;
+let retryRound = 1;
 let score = 0;
 const STOMP_SHAKE_TIME = 0.16;
 let stompShake = 0;
 function triggerStompShake() {
   if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) stompShake = STOMP_SHAKE_TIME;
 }
-function usePrimaryAction() {
+function usePrimaryAction(bombKey=false) {
+  if(forgeWallShotMode()||forgeLastBombMode())return bombKey?useShieldBomb():firePlayerShot();
   return inBombPhase() ? useShieldBomb() : firePlayerShot();
 }
 
@@ -94,7 +96,7 @@ function drawShield() {
 }
 
 // ゲームを初期化
-function resetGame() {
+function resetGame(startRound=1) {
   score = 0;
   stompShake = 0;
   healsLeft=LEVELS[difficulty];
@@ -103,7 +105,7 @@ function resetGame() {
   resetImpact();
   resetImpactPerks();
   resetPlayer();
-  resetEnemies();
+  resetEnemies(startRound);
   resetBullets();
   resetEffects();
   resetPowerups();
@@ -113,10 +115,12 @@ function resetGame() {
 }
 
 // ゲーム開始
-function startGame(stageId=activeStage) {
+function startGame(stageId=activeStage,startRound=1) {
   if(![1,2].includes(stageId))return;
   activeStage=stageId;
-  resetGame();
+  retryRound=campaignUI.isDeveloperEnabled()&&Number.isInteger(startRound)&&
+    startRound>=1&&startRound<=currentEnemyList().length?startRound:1;
+  resetGame(retryRound);
   for(const code of Object.keys(keys)) delete keys[code];
   campaignUI.begin(activeStage);
   gameState = "play";
@@ -167,13 +171,13 @@ document.addEventListener("keydown", (e) => {
     (gameState === "gameover" || gameState === "win")
   ) {
     if (gameState === "win") returnToStageScreen();
-    else startGame();
+    else startGame(activeStage,retryRound);
   }
 
   if(e.code==="KeyE" && gameState==="play"){
     if(!impactPressGuard())togglePlayerGuard();
   }
-  if (e.code === "KeyB" || e.code === "KeyX") usePrimaryAction();
+  if (e.code === "KeyB" || e.code === "KeyX") usePrimaryAction(true);
 
 });
 
@@ -182,7 +186,7 @@ canvas.addEventListener("pointerdown", (e) => {
   if(e.button===2){e.preventDefault();useFullHeal();return;}
   if (e.button !== 0) return;
   if (gameState === "win") returnToStageScreen();
-  else if (gameState === "gameover") startGame();
+  else if (gameState === "gameover") startGame(activeStage,retryRound);
   else if (gameState === "play") {
     if(chargeFinalFinish())return;
     trackAim(e);
@@ -214,6 +218,8 @@ function update(dt) {
   // 弾の判定前に、回転盾を今フレームの位置へ更新する。
   updatePowerups(dt);
   updateShield(dt);
+  const canopy=activeStage===2&&enemies.find(e=>e.alive&&e.type==="impactBud");
+  if(canopy)updateImpactCanopy(canopy,dt);
   updateImpact(dt);
   updateEffects(dt);
   updateBullets(dt);
@@ -358,8 +364,10 @@ function draw() {
   drawImpactPerks();
   drawFinalCounterBanner();
   drawFinalWarning();
-  if (gameState === "play" && !inBombPhase() && !findFinalBoss()?.move.startsWith("finish") && findFinalBoss()?.move!=="warning") drawAim();
+  const forge=forgeBoss();if(forge)drawForgeLastOverlay(forge);
+  if (gameState === "play" && (!inBombPhase() || forgeWallShotMode() || forgeLastBombMode()) && !findFinalBoss()?.move.startsWith("finish") && findFinalBoss()?.move!=="warning") drawAim();
   drawEnduranceHud();
+  drawForgeHud(forgeBoss());
   drawFinalHud();
   drawTutorialHud();
   drawPowerHud();
@@ -372,7 +380,6 @@ function draw() {
   // 一時停止
   if (gameState === "pause") {
     drawOverlay();
-    drawMessage("PAUSE", "P でつづける");
   }
 
   if(activeStage===1)drawFinalFinish();
@@ -419,6 +426,7 @@ function loop(now) {
   last = now;
 
   update(dt);
+  flushStage2Shots();
   syncGameAudio();
   updateArenaGuide();
   syncDifficulty();

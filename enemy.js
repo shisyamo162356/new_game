@@ -151,9 +151,9 @@ function initEnemyCombat(enemy) {
 }
 
 // 敵とラウンドを初期化
-function resetEnemies() {
+function resetEnemies(startRound=1) {
   enemies = [];
-  round = 1;
+  round = startRound;
   spawnTimer = 0;
   nextSpawn = NEXT_ENEMY_TIME;
 
@@ -363,7 +363,7 @@ function collideWithEnemies(prevBottom) {
 
     // 横や下から接触した場合
     } else if (
-      enemy.type !== "sequenceBoss" && enemy.type !== "finalBoss" && aabb(player, enemy)
+      enemy.type !== "sequenceBoss" && enemy.type !== "finalBoss" && enemy.type !== "impactForge" && aabb(player, enemy)
     ) {
       damagePlayerFromEnemy(enemy);
     }
