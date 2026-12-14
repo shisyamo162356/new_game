@@ -1,0 +1,62 @@
+/* The menu is HTML/CSS, independent of the canvas render resolution. */
+.campaign-deck{margin-top:16px}
+.front,.deck-page{position:relative;overflow:hidden;border:1px solid #405371;background:#101b2c}
+.front{isolation:isolate;min-height:520px;padding:clamp(20px,6vw,76px) clamp(16px,6vw,72px) 20px;display:grid;align-content:space-between;gap:40px;background:radial-gradient(ellipse at 70% 15%,#29455b99,transparent 62%),repeating-linear-gradient(90deg,#435c6c30 0 1px,transparent 1px 44px),repeating-linear-gradient(0deg,#435c6c30 0 1px,transparent 1px 44px),#111d30}
+.front:after{content:"";position:absolute;inset:10px;pointer-events:none;border:1px solid #7e9aad25}
+.front h1{font:950 clamp(62px,11vw,150px)/.95 system-ui,sans-serif;letter-spacing:-.08em;margin:12px 0 0}
+.front h1 span{color:var(--amber);letter-spacing:-.04em;text-shadow:4px 5px #80523e}.front .eyebrow,.deck-heading .eyebrow{color:var(--amber)}
+.front-en{font:800 clamp(15px,2.6vw,32px) var(--mono);letter-spacing:.26em;margin:12px 0 15px;color:var(--mint)}
+.front-copy>p:last-child{color:#cfdfef;font-weight:670;font-size:clamp(14px,2vw,20px)}
+.front-art{position:absolute;pointer-events:none;width:min(46vw,510px);aspect-ratio:1;top:2%;right:5%;z-index:-1}
+.front-art>div{position:absolute}.orbit-art{border:1px solid #82f4cf66;width:88%;height:88%;inset:6%;transform:rotate(21deg);box-shadow:0 0 0 13px #82f4cf0e,inset 0 0 30px #82f4cf15}
+.fighter-art,.rival-art,.shield-art{aspect-ratio:1}.fighter-art{left:21%;top:25%;width:42%;background:#82f4cf;border:6px solid #c5ffe7;box-shadow:10px 12px #2b616b;transform:rotate(-14deg)}
+.fighter-art i,.rival-art i{position:absolute;width:12%;height:18%;top:43%;background:#13253a;left:27%}.fighter-art i+i,.rival-art i+i{left:60%}
+.rival-art{right:5%;top:49%;width:27%;background:#ffc978;border:4px solid #ffe8bc;box-shadow:6px 8px #8e664e;transform:rotate(16deg)}.rival-art i{height:11%;transform:rotate(22deg)}.rival-art i+i{transform:rotate(-22deg)}
+.shield-art{left:9%;top:59%;width:14%;background:#75cbff;border:4px solid #dcf3ff;transform:rotate(10deg);box-shadow:0 0 20px #75cbff66}
+.front-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px;z-index:1}
+.front-nav button{position:relative;text-align:left;white-space:normal;display:grid;gap:4px;padding:12px 35px 12px 12px;border-left:3px solid var(--mint);background:#142339f5}
+.front-nav button:first-child{border-left-color:var(--amber)}.front-nav button span{font:700 10px var(--mono);color:var(--muted);letter-spacing:.1em}.front-nav button b{font-size:clamp(14px,2.1vw,23px)}.front-nav i{position:absolute;right:12px;top:38%;font-style:normal;color:var(--mint)}
+.deck-page{padding:clamp(12px,3vw,34px);min-height:400px}
+.deck-heading,.stage-nav{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}.deck-heading h2{font-size:clamp(22px,3vw,38px);margin:3px 0}.deck-heading h2:focus,.front h1:focus{outline:none}
+.deck-heading button{flex:none}.stage-nav{font-size:13px;color:var(--muted)}.stage-nav button{min-width:42px}
+.stage-rail{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 2px 12px;scrollbar-color:#658088 #182c41;overscroll-behavior-x:contain}
+.stage-card{flex:0 0 min(270px,79%);min-width:0;min-height:335px;display:flex;flex-flow:column;align-items:start;gap:7px;scroll-snap-align:start;padding:12px;border:1px solid #47647a;background:#17283d}
+.stage-card.locked{background:#141d2d;border-color:#354762;color:#aebdd1}.stage-card h3,.archive-grid h3{margin:0;font-size:20px}.stage-card p,.archive-grid p{color:#becde1;font-size:14px;line-height:1.55}.stage-card button{margin-top:auto;color:#192434;background:var(--amber);font-weight:850}
+.stage-thumb{width:100%;height:125px;display:grid;place-items:center;background:repeating-linear-gradient(90deg,#34526950 0 1px,transparent 1px 24px),repeating-linear-gradient(0deg,#34526950 0 1px,transparent 1px 24px),#10263a;color:#c2cfdf}
+.stage-card.unlocked .stage-thumb{background-color:#233c49}
+.stage-tile{display:grid;place-items:center;width:52px;aspect-ratio:1;background:var(--mint);color:#122333;outline:5px solid #82f4cf2c;transform:rotate(-11deg);font-size:26px}
+.save-note{font-size:12px;color:#bcebdc;margin:10px 0}.save-note:empty{display:none}.difficulty-line{margin-top:13px}
+.deck-note{padding:10px 0;color:#cbd8e8}.deck-note strong{font:800 21px var(--mono);color:var(--amber)}.deck-note span{display:inline-block;margin-left:9px}
+.archive-grid,.volume-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px;margin:12px 0}
+.archive-grid article,.volume-grid label{display:grid;gap:8px;align-content:start;padding:13px;border:1px solid #3c5369;background:#17253a}
+.archive-foe{width:26px;height:26px;transform:rotate(-8deg);margin:2px 0 6px;background:var(--foe,#86f2cf);border:2px solid #ffffff72}
+.key-manual kbd{width:max-content;font-size:12px}.volume-grid label{grid-template-columns:1fr auto}.volume-grid output{color:var(--mint);font:800 16px var(--mono)}.volume-grid input,.volume-grid small{grid-column:1/-1;color:#c1d0e5}.volume-grid input{width:100%;accent-color:var(--mint);min-height:24px}.volume-grid input:focus-visible{outline:2px solid var(--mint)}
+.entry-list{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:18px}.entry-list button{text-align:left}.entry-list span{float:right;color:var(--mint)}
+@media(max-width:640px){.front{min-height:380px;gap:24px}.front-art{width:60%;right:0;top:9%;opacity:.62}.front-nav{grid-template-columns:1fr;gap:6px}.front-nav button{padding:8px 29px 8px 10px}.front h1{font-size:67px}.entry-list{grid-template-columns:1fr}.stage-card{min-height:310px}}
+
+/* Session-only tooling: keep test status visible but its entry hidden by default. */
+.mast-tools{display:flex;align-items:center;gap:8px}.developer-badge{display:inline-flex;padding:5px 7px;border:1px solid #eab377;background:#422b1c;color:#ffdf9f;font:700 12px var(--mono)}
+.developer-panel{max-width:540px;display:grid;gap:12px;padding:15px;border:1px solid #785b48;background:#211e27}.developer-panel>div{display:flex;gap:8px;flex-wrap:wrap}
+.developer-panel input[type=password]{padding:8px;width:13rem;max-width:100%;font:inherit;background:#131a2b;border:1px solid #77523b;color:#fff3db}.developer-panel input:focus-visible{outline:2px solid var(--mint)}
+.developer-switch{display:flex;align-items:center;gap:8px;font-weight:800}.developer-switch input{accent-color:var(--amber);width:18px;height:18px}.developer-panel p{color:#c9d6e8;font-size:14px}
+
+/* Shop and locker share the campaign card language without changing the battle canvas. */
+.ward-shop-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.ward-shop-head button{color:var(--mint)}
+.ward-section-label{margin:18px 0 5px}.ward-section-label small{color:var(--mint);font:700 11px var(--mono);margin-left:7px}
+.ward-layout{display:grid;grid-template-columns:minmax(220px,1fr) minmax(0,2fr);gap:18px;align-items:start}
+.ward-preview{display:grid;justify-items:center;gap:12px;margin:0;padding:15px 10px;border:1px solid #466579;background:#15273b}
+.ward-preview canvas{max-width:264px;aspect-ratio:264/176;cursor:default;border:1px solid #39586d}
+.ward-preview figcaption{font-size:13px;color:#bdd8e8;text-align:center}
+.ward-controls>p{color:#b7cbdd;font-size:13px;margin:7px 0 9px}
+.ward-items{display:grid;gap:7px}
+.ward-item{display:grid;gap:5px;min-width:0;margin:0;padding:10px;border:1px solid #3c5369;background:#15253a}
+.ward-item legend{font-size:12px;color:#9ad6d6;padding:0 5px}
+.ward-item .ward-name{color:#edf4ff;font-weight:750}.ward-item small{color:#bad0e2}
+.ward-buttons{display:flex;flex-wrap:wrap;gap:5px}
+.ward-item button[aria-pressed=true]{border-color:var(--mint);background:#1f4744;color:#e1fff1}
+.ward-item button:disabled{opacity:.75}
+.ward-emblem{display:grid;place-items:center;width:34px;height:31px;font-size:23px;border:1px solid currentColor;background:#101c2b}
+#wardrobeStatus:empty,#shopStatus:empty{display:none}
+@media(max-width:760px){.ward-layout{grid-template-columns:1fr}.ward-preview canvas{max-width:228px}}
+@media(min-width:641px) and (max-width:820px){.front-nav button{padding-right:22px}.front-nav i{right:6px}}

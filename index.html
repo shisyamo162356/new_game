@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>踏破 II | STOMP RUSH 2</title>
+  <link rel="stylesheet" href="arena.css">
+  <link rel="stylesheet" href="campaign.css">
+</head>
+<body>
+<main class="cabinet" data-state="title">
+  <header class="mast">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">▾</span><span><span class="kicker">DUEL SYSTEM / 02</span><b>踏破<span class="edition"> II</span> <small>STOMP RUSH</small></b></span></div>
+    <div class="mast-tools"><span id="developerBadge" class="developer-badge" hidden>DEV / 保存なし</span><button id="audioToggle" type="button" aria-pressed="true">♪ 音 ON</button></div>
+  </header>
+  <section id="campaignDeck" class="campaign-deck" data-current="home" aria-label="メインメニュー">
+    <section class="front" data-screen="home">
+      <div class="front-copy">
+        <span class="eyebrow">DUEL ARCADE / CAMPAIGN</span>
+        <h1 tabindex="-1">踏破<span> II</span></h1>
+        <p class="front-en">STOMP RUSH</p>
+        <p>踏む。守る。撃つ。<br>次の一手で、連戦を突破せよ。</p>
+      </div>
+      <div class="front-art" aria-hidden="true">
+        <div class="orbit-art"></div><div class="fighter-art"><i></i><i></i></div><div class="rival-art"><i></i><i></i></div><div class="shield-art"></div>
+      </div>
+      <nav class="front-nav" aria-label="タイトルメニュー">
+        <button data-route="stages"><span>01 / CAMPAIGN</span><b>ステージ選択</b><i>↗</i></button>
+        <button data-route="shop"><span>02 / EXCHANGE</span><b>ショップ</b><i>↗</i></button>
+        <button data-route="wardrobe"><span>03 / LOCKER</span><b>更衣室</b><i>↗</i></button>
+        <button data-route="options"><span>04 / SETTINGS</span><b>オプション</b><i>↗</i></button>
+      </nav>
+    </section>
+    <section class="deck-page" data-screen="stages" hidden>
+      <div class="deck-heading"><div><span class="eyebrow">01 / CAMPAIGN</span><h2 tabindex="-1">ステージ選択</h2></div><button data-route="home" aria-label="タイトルに戻る">← タイトル</button></div>
+      <div class="stage-nav"><p id="stageProgress">解放 1 / 5</p><div><button id="stagePrev" type="button" aria-label="左のステージへ">←</button> <button id="stageNext" type="button" aria-label="右のステージへ">→</button></div></div>
+      <div id="stageRail" class="stage-rail" tabindex="0" role="region" aria-label="ステージ一覧・左右スクロール"></div>
+      <p id="saveNote" class="save-note" role="status"></p>
+      <div class="difficulty-line"><div id="difficulty" class="difficulty" aria-label="難易度・全回復回数"><span>全回復枠</span><button type="button" data-level="easy">イージー <b>10</b></button><button type="button" data-level="normal" aria-pressed="true">ノーマル <b>05</b></button><button type="button" data-level="hard">ハード <b>02</b></button></div></div>
+    </section>
+    <section class="deck-page" data-screen="shop" hidden>
+      <div class="deck-heading"><div><span class="eyebrow">02 / EXCHANGE</span><h2 tabindex="-1">ショップ</h2></div><button data-route="home">← タイトル</button></div>
+      <p class="deck-note"><strong id="coinCount">0</strong> COINS <span>ステージをクリアすると、コインを1枚獲得。</span></p>
+      <div class="ward-shop-head"><h3>アクセサリー</h3><button type="button" data-route="wardrobe">更衣室へ ↗</button></div>
+      <div class="archive-grid" id="accessoryShop"></div>
+      <h3 class="ward-section-label">スキル <small>STAGE 02</small></h3>
+      <div class="archive-grid" id="skillShop"></div>
+      <p class="deck-note" id="shopStatus" tabindex="-1" role="status"></p>
+    </section>
+    <section class="deck-page" data-screen="wardrobe" hidden>
+      <div class="deck-heading"><div><span class="eyebrow">03 / LOCKER</span><h2 tabindex="-1">更衣室</h2></div><button type="button" data-route="home">← タイトル</button></div>
+      <div class="ward-layout">
+        <figure class="ward-preview">
+          <span class="eyebrow">FIGHTER / 装着プレビュー</span>
+          <canvas id="wardrobePreview" width="264" height="176" role="img" aria-label="現在の装備を付けたプレイヤー"></canvas>
+          <figcaption id="wardrobeSummary">アクセサリーなし</figcaption>
+        </figure>
+        <div class="ward-controls">
+          <div class="ward-shop-head"><h3>アクセサリー</h3><button type="button" data-route="shop">ショップへ ↗</button></div>
+          <p>見た目だけ変わります。頭・顔・背中に1つずつ装着できます。</p>
+          <div id="wardrobeAccessories" class="ward-items"></div>
+          <h3 class="ward-section-label">スキル <small>STAGE 02</small></h3>
+          <p>購入したスキルは個別にON/OFFできます。複数装着OK。</p>
+          <div id="wardrobeSkills" class="ward-items"></div>
+        </div>
+      </div>
+      <p id="wardrobeStatus" class="deck-note" tabindex="-1" role="status"></p>
+    </section>
+    <section class="deck-page" data-screen="options" hidden>
+      <div class="deck-heading"><div><span class="eyebrow">04 / SETTINGS</span><h2 tabindex="-1">オプション</h2></div><button data-route="home">← タイトル</button></div>
+      <div class="volume-grid">
+        <label><b>BGM</b><output id="bgmValue" for="bgmVolume">26%</output><input type="range" id="bgmVolume" min="0" max="100" step="1" value="26"><small>対戦中の楽曲</small></label>
+        <label><b>SE</b><output id="seValue" for="seVolume">100%</output><input type="range" id="seVolume" min="0" max="100" step="1" value="100"><small>ショット・盾・レーザーなどの効果音</small></label>
+      </div>
+      <button id="soundSample" type="button">♪ SEを試聴</button>
+      <div class="entry-list"><button data-route="controls">操作説明 <span>↗</span></button><button data-route="enemies">敵紹介 <span>↗</span></button><button id="developerEntry" data-route="developer" hidden>開発者モード設定 <span>↗</span></button></div>
+    </section>
+    <section class="deck-page" data-screen="developer" hidden>
+      <div class="deck-heading"><div><span class="eyebrow">INTERNAL / TEST MODE</span><h2 tabindex="-1">開発者モード設定</h2></div><button data-route="options">← オプション</button></div>
+      <form id="developerLogin" class="developer-panel" autocomplete="off">
+        <label for="developerCode">開発用パスワード</label>
+        <div><input id="developerCode" type="password" inputmode="numeric" maxlength="12" autocomplete="off" required><button type="submit">認証</button></div>
+      </form>
+      <div id="developerSwitchPanel" class="developer-panel" hidden>
+        <label class="developer-switch"><input type="checkbox" id="developerEnabled"> 開発者モードを有効にする</label>
+        <p>条件・コインを消費せず利用可能な項目をテストできます。このモードで開始した対戦は、クリア記録・コインを保存しません。</p>
+      </div>
+      <p id="developerStatus" class="save-note" role="status"></p>
+    </section>
+    <section class="deck-page" data-screen="controls" hidden>
+      <div class="deck-heading"><div><span class="eyebrow">MANUAL / CONTROLS</span><h2 tabindex="-1">操作説明</h2></div><button data-route="options">← オプション</button></div>
+      <div class="archive-grid key-manual">
+        <article><kbd>A</kbd> <kbd>D</kbd> <kbd>←</kbd> <kbd>→</kbd><h3>左右に移動</h3><p>相手の攻撃を避けながら間合いを調整。</p></article>
+        <article><kbd>W</kbd> <kbd>↑</kbd> <kbd>Space</kbd><h3>2段ジャンプ</h3><p>上から落ちて踏む。盾が邪魔ならEでしまう。</p></article>
+        <article><kbd>S</kbd> <kbd>↓</kbd><h3>急降下</h3><p>空中から素早く降りる。STAGE 02では床への着地で衝撃波が走る。</p></article>
+        <article><kbd>E</kbd><h3>盾を出す・しまう</h3><p>回転盾を敵に当てる。相手の弾は盾で反射できる。</p></article>
+        <article><kbd>左クリック</kbd> <kbd>B</kbd> <kbd>X</kbd><h3>ショット／ボム</h3><p>普段は照準に撃つ。耐久フェーズ中だけボムに切り替わる。</p></article>
+        <article><kbd>右クリック</kbd> <kbd>P</kbd><h3>全回復／一時停止</h3><p>回復回数は難易度で変わる。Pをもう一度押すと再開。</p></article>
+        <article><b class="orange">Ⅱ 橙</b> / <b class="cyan">» 水色</b><h3>2種類のレーザー</h3><p>橙の通過時は止まる。水色の通過時は動き続ける。</p></article>
+      </div>
+    </section>
+    <section class="deck-page" data-screen="enemies" hidden>
+      <div class="deck-heading"><div><span class="eyebrow">DATABASE / STAGE 01</span><h2 tabindex="-1">敵紹介</h2></div><button data-route="options">← オプション</button></div>
+      <div id="enemyArchive" class="archive-grid"></div>
+    </section>
+  </section>
+  <div id="combatDeck" hidden>
+  <div class="stagebar">
+    <div><span class="eyebrow" id="battleStageNo">STAGE 01</span><h1 id="battleStageName">原点の連戦</h1></div>
+  </div>
+  <div class="arena">
+    <section class="battle" aria-label="ゲーム">
+      <div class="telemetry">
+        <div><span class="eyebrow">ROUND <b id="roundLabel">01</b> / <span id="roundTotal">10</span></span><div id="roundTrack" class="round-track" aria-hidden="true"></div></div>
+        <div class="combatant"><span id="enemySwatch" aria-hidden="true"></span><div><span class="eyebrow" id="enemyState">FIRST OPPONENT</span><strong id="enemyName">稽古の門番</strong></div></div>
+        <div class="vitals"><span class="eyebrow">LIFE <b id="lifeLabel">5 / 5</b> <span class="score-tag">SCORE <b id="scoreLabel">00</b></span></span><div id="lifeTrack" class="life-track" aria-hidden="true"></div></div>
+      </div>
+      <div class="viewport">
+        <canvas id="stage" width="640" height="360" tabindex="0" aria-label="踏破の対戦画面"></canvas>
+        <div id="pauseActions" class="pause-actions" role="group" aria-label="一時停止メニュー" hidden>
+          <button id="pauseResume" type="button">つづける</button>
+          <button id="pauseTitle" type="button">タイトルに戻る</button>
+          <p>途中の対戦を終了します。保存済みの進捗は残ります。</p>
+        </div>
+      </div>
+      <div class="quick">
+        <div><span class="eyebrow">ACTION</span><strong id="primaryAction">◎ ショット</strong><span id="primaryBinding">クリック / B / X</span></div>
+        <div><span class="eyebrow">GUARD</span><strong id="shieldStatus">E：盾 ON</strong><span id="bombCharges">ボム残数 2 / 2</span></div>
+        <div><span class="eyebrow">RECOVERY</span><strong id="healStock">右クリック回復 5 / 5</strong></div>
+      </div>
+    </section>
+    <aside class="tactics" aria-label="操作・攻略ガイド">
+      <div class="tactics-head"><span class="eyebrow">TACTICAL GUIDE</span><h2>対戦ガイド</h2></div>
+      <section class="current-cue"><span class="eyebrow" id="cueTag">READY</span><strong id="cueTitle">踏む・守る・撃つ</strong><p id="cueCopy">稽古の門番で、まず3つの攻撃を試そう。</p></section>
+      <details id="controlGuide" open><summary>基本操作</summary><div class="keys">
+        <div><kbd>A</kbd><kbd>D</kbd><span>移動</span></div><div><kbd>W</kbd><kbd>Space</kbd><span>2段ジャンプ</span></div>
+        <div><kbd>S</kbd><span>急降下</span></div><div><kbd>E</kbd><span>盾を出す・しまう</span></div>
+        <div><kbd>左クリック</kbd><span>狙って撃つ</span></div><div><kbd>P</kbd><span>一時停止</span></div>
+      </div></details>
+      <details id="hazardGuide"><summary>弾幕・レーザー</summary>
+        <dl>
+          <div id="guideAim" class="pink"><span class="icon target" aria-hidden="true">⊙</span><div><dt>自機狙い</dt><dd>発射を見て横へ。</dd></div></div>
+          <div id="guideGap" class="cyan"><span class="icon gap" aria-hidden="true">⋔</span><div><dt>自機外し</dt><dd>その場の隙間を使う。</dd></div></div>
+          <div id="guideStop" class="orange"><span class="icon" aria-hidden="true">Ⅱ</span><div><dt>橙レーザー</dt><dd>通過時は止まる。</dd></div></div>
+          <div id="guideMove" class="cyan"><span class="icon" aria-hidden="true">»</span><div><dt>水色レーザー</dt><dd>通過時は動き続ける。</dd></div></div>
+        </dl>
+      </details>
+      <details><summary>特殊弾の見分け方</summary><ul class="legend">
+        <li class="red"><b>■</b> 通常弾 <span>1ダメージ</span></li><li class="violet"><b>◆</b> 石化弾 <span>1.2秒行動停止</span></li>
+        <li class="green"><b>✚</b> 吸収弾 <span>当てた側が回復</span></li><li class="pink"><b>▰</b> 高速反射弾 <span>壁で跳ね返る</span></li>
+      </ul></details>
+    </aside>
+  </div>
+  </div>
+</main>
+
+    <script src="tools.js"></script>
+    <script src="stage.js"></script>
+    <script src="combatStatus.js"></script>
+    <script src="player.js"></script>
+    <script src="endurance.js"></script>
+    <script src="finalBoss.js"></script>
+    <script src="powerups.js"></script>
+    <script src="enemy.js"></script>
+    <script src="bullet.js"></script>
+    <script src="shooter.js"></script>
+    <script src="bosses.js"></script>
+    <script src="effects.js"></script>
+    <script src="mouse.js"></script>
+    <script src="gameAudio.js"></script>
+    <script src="guide.js"></script>
+    <script src="difficulty.js"></script>
+    <script src="arenaUI.js"></script>
+    <script src="impactStage.js"></script>
+    <script src="stage2Skills.js"></script>
+    <script src="wardrobe.js"></script>
+    <script src="campaign.js"></script>
+    <script src="main.js"></script>
+</body>
+</html>
