@@ -30,6 +30,7 @@ const stageUI = (() => {
   };
   function getCue(enemy, final, laser) {
     if(gameState==="title") return ["READY","踏む・守る・撃つ","稽古の門番で、まず3つの攻撃を試そう。","#82f4cf","intro"];
+    if(activeStage===ANOTHER_STAGE)return anotherFight.cue();
     if(gameState==="win") return [activeStage===2?"STAGE 02 CLEAR":"STAGE 01 CLEAR",activeStage===2?IMPACT_TITLE+"を突破":"原点の連戦を踏破",campaignUI.isTestRun()?"DEV：保存なし。Enter または画面クリックで戻る。":"コイン＋1。Enter または画面クリックでステージ画面へ。","#ffc978","result"];
     if(gameState==="gameover") return ["RETRY","もう一度挑戦",(campaignUI.isTestRun()&&retryRound>1)?"Enter または画面クリックで、選んだ敵から再開。":"Enter または画面クリックで、このステージの最初から。","#ff9691","result"];
     if(gameState==="pause") return ["PAUSE","一時停止",controlLabel("pause")+"、または「つづける」で再開。","#ffc978","pause"];
@@ -81,7 +82,8 @@ const stageUI = (() => {
     const laser = final ? finalWave(final) : null;
     const data = getEnemyType();
     const cue = getCue(enemy, final, laser);
-    const stamp = [gameState,activeStage,round,score,player.hp,shipMaxHp(),enemy?.type,controls.inputDevice(),controls.version(),...cue].join("|");
+    const practiceHits=anotherFight.practiceHits();
+    const stamp = [gameState,activeStage,round,score,player.hp,shipMaxHp(),enemy?.type,controls.inputDevice(),controls.version(),practiceHits,...cue].join("|");
     if(stamp===last) return;
     last=stamp;
     root.dataset.state=gameState;
@@ -90,11 +92,11 @@ const stageUI = (() => {
     byId("battlePause").hidden=gameState!=="play";
     byId("resultActions").hidden=gameState!=="win"&&gameState!=="gameover";
     byId("resultRetry").hidden=gameState!=="gameover";
-    byId("replaySave").hidden=gameState!=="win"||campaignUI.isTestRun();
-    byId("replayStatus").hidden=gameState!=="win"||campaignUI.isTestRun();
+    byId("replaySave").hidden=gameState!=="win"||activeStage===ANOTHER_STAGE||campaignUI.isTestRun();
+    byId("replayStatus").hidden=gameState!=="win"||activeStage===ANOTHER_STAGE||campaignUI.isTestRun();
     byId("roundLabel").textContent=two(round);
-    byId("battleStageNo").textContent="STAGE "+two(activeStage);
-    byId("battleStageName").textContent=activeStage===2?IMPACT_TITLE:"原点の連戦";
+    byId("battleStageNo").textContent=activeStage===ANOTHER_STAGE?"ANOTHER":"STAGE "+two(activeStage);
+    byId("battleStageName").textContent=activeStage===ANOTHER_STAGE?"アナザーワールド":activeStage===2?IMPACT_TITLE:"原点の連戦";
     byId("roundTotal").textContent=two(currentEnemyList().length);
     byId("enemyName").textContent=gameState==="win"?"踏破完了":enemy?.name||data.name;
     byId("enemyState").textContent=gameState==="title"?"FIRST OPPONENT":gameState==="win"?"RESULT":enemy?"OPPONENT":"NEXT OPPONENT";
@@ -112,7 +114,7 @@ const stageUI = (() => {
       b.style.background=share>0&&share<1?"linear-gradient(90deg,"+fill+" "+(share*100)+"%,#2e3c53 "+(share*100)+"%)":"";
     });
     lifeTrack.classList.toggle("critical",player.hp<=1);
-    byId("cueTag").textContent=cue[0]+(canSkipStageTutorial()?" / "+controlLabel("skip")+"：チュートリアルをスキップ":"");
+    byId("cueTag").textContent=cue[0]+(practiceHits===null?"":" / DEV・被弾 "+practiceHits+"回")+(canSkipStageTutorial()?" / "+controlLabel("skip")+"：チュートリアルをスキップ":"");
     byId("cueTitle").textContent=cue[1];
     byId("cueCopy").textContent=cue[2];
     byId("cueTag").parentElement.style.setProperty("--cue",cue[3]);

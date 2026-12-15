@@ -82,7 +82,7 @@ const controls=(()=>{
   }
   function synchronize(){
     const next=new Set(padHeld);
-    for(const [a] of CONTROL_ACTIONS)if(options.keys[a].some(k=>keyboard.has(k)))next.add(a);
+    for(const [a] of CONTROL_ACTIONS)if(!(a==="bomb"&&activeStage===ANOTHER_STAGE)&&options.keys[a].some(k=>keyboard.has(k)))next.add(a);
     const old=active;active=next;
     if(old.has("guard")&&!next.has("guard"))impactReleaseGuard(togglePlayerGuard);
     for(const a of next)if(!old.has(a)&&next===active)pressed(a);
@@ -126,6 +126,9 @@ const controls=(()=>{
       return;
     }
     if(e.repeat||e.ctrlKey||e.altKey||e.metaKey||gameState==="title")return;
+    if(activeStage===ANOTHER_STAGE&&gameState==="play"&&e.code==="KeyQ"&&!isForm(e)){
+      e.preventDefault();device="keyboard";pressed("bomb");return;
+    }
     if((options.keys.pause.includes(e.code)||e.code==="Escape")&&
       (gameState==="play"||gameState==="pause")&&(!isForm(e)||pauseActions.contains(e.target)||e.target===battlePause)){
       e.preventDefault();pressed("pause");return;

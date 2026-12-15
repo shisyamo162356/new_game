@@ -11,6 +11,7 @@ function triggerStompShake() {
   if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) stompShake = STOMP_SHAKE_TIME;
 }
 function usePrimaryAction(bombKey=false) {
+  if(bombKey&&activeStage===ANOTHER_STAGE)return useShieldBomb();
   if(!bombKey&&shipIs("parry"))return shipParryAction();
   if(forgeWallShotMode()||forgeLastBombMode())return bombKey?useShieldBomb():firePlayerShot();
   if(inBombPhase()) return useShieldBomb();
@@ -124,6 +125,7 @@ function resetGame(startRound=1) {
 let replayRunBadges=null;
 function loseReplayBadge(key){if((gameState==="play"||gameState==="win")&&replayRunBadges)replayRunBadges[key]=false;}
 function startGame(stageId=activeStage,startRound=1,phase="",ship=selectedShip) {
+  if(stageId===ANOTHER_STAGE)return startAnotherFight(ship);
   if(![1,2].includes(stageId))return;
   selectedShip=SHIP_IDS.includes(ship)?ship:"standard";
   activeStage=stageId;
@@ -140,7 +142,19 @@ function startGame(stageId=activeStage,startRound=1,phase="",ship=selectedShip) 
   clearReplay.begin(activeStage,difficulty,test);
 }
 
+function startAnotherFight(ship=selectedShip){
+  if(!campaignUI.canEnterAnother())return false;
+  selectedShip=SHIP_IDS.includes(ship)?ship:"standard";
+  activeStage=ANOTHER_STAGE;retryRound=1;retryPhase="";replayRunBadges=null;
+  shipProgress.begin(selectedShip,activeStage,campaignUI.isDeveloperEnabled());
+  resetGame(1);enemies=[];power.bombsLeft=0;
+  player.x=(WORLD.width-player.w)/2;player.y=floor.y-player.h;player.isGrounded=true;updateShield(0);
+  anotherFight.reset(campaignUI.isDeveloperEnabled());
+  clearReplay.leave();gameState="play";campaignUI.begin(activeStage);syncGameAudio();
+  return true;
+}
 function returnToStageScreen() {
+  if(activeStage===ANOTHER_STAGE)activeStage=1;
   resetGame();
   gameState = "title";
   campaignUI.show("stages");
@@ -170,6 +184,7 @@ document.getElementById("pauseResume").addEventListener("click",toggleGamePause)
 document.getElementById("pauseTitle").addEventListener("click",()=>{
   if(gameState!=="pause")return;
   pauseActions.hidden=true;gameState="title";
+  if(activeStage===ANOTHER_STAGE)activeStage=1;
   resetGame();campaignUI.show("home");
 });
 function canSkipStageTutorial(){
@@ -224,11 +239,14 @@ function update(dt) {
   updatePlayer(dt);
   player.movingNow = Math.hypot(player.x - previousX, player.y - previousY) > 0.05;
 
-  spawnEnemies(dt);
-  updateEnemies(worldDt);
-
-  // 踏みつけと接触判定
-  collideWithEnemies(prevBottom);
+  const another=activeStage===ANOTHER_STAGE;
+  if(another){anotherFight.beforeProjectiles(dt);anotherFight.bellyStomp(prevBottom);}
+  else{
+    spawnEnemies(dt);
+    updateEnemies(worldDt);
+    // 踏みつけと接触判定
+    collideWithEnemies(prevBottom);
+  }
 
   // 弾の判定前に、回転盾を今フレームの位置へ更新する。
   updatePowerups(dt);
@@ -242,7 +260,8 @@ function update(dt) {
   updateParryRipples(dt);
 
   // 時間切れのフレームでも、弾に当たってHPが0なら突破にならない。
-  finishEnduranceIfSurvived();
+  if(another)anotherFight.complete(dt);
+  else finishEnduranceIfSurvived();
 
   const newState = decideState();
 
@@ -254,7 +273,7 @@ function update(dt) {
 
   if (player.hp <= 0) {
     gameState = "gameover";
-    shipProgress.finish(false);
+    if(!another)shipProgress.finish(false);
     canvas.focus({preventScroll:true});
   }
 }
@@ -339,6 +358,10 @@ function drawOverlay() {
   ctx.restore();
 }
 
+function drawAnotherHitbox(){
+  const b=endurancePlayerHitbox();ctx.save();ctx.fillStyle="#fff3d4";ctx.beginPath();ctx.arc(b.x+b.w/2,b.y+b.h/2,2,0,Math.PI*2);ctx.fill();ctx.restore();
+}
+
 // 描画処理
 function forgeEnduranceRumble(q){
   if(!q)return 0;
@@ -387,13 +410,14 @@ function draw() {
   drawImpactWorld();
   drawFinalHazards();
   drawPowerups();
-  drawEnemies();
+  if(activeStage===ANOTHER_STAGE)anotherFight.draw();else drawEnemies();
   drawParryWave();
   drawPlayer();
   drawShip();
   drawBullets();
   drawShield();
   drawEnduranceHitbox();
+  if(activeStage===ANOTHER_STAGE&&gameState==="play"&&player.hp>0)drawAnotherHitbox();
   if(controls.focused()&&!impactBuried()&&player.hp>0){
     ctx.save();ctx.strokeStyle="#e4fffa";ctx.lineWidth=1.4;ctx.beginPath();
     ctx.arc(player.x+player.w/2,player.y+player.h/2,7,0,Math.PI*2);ctx.stroke();ctx.restore();
@@ -416,9 +440,8 @@ function draw() {
   drawParryCutin();
 
   // 次の敵を予告
-  if (gameState === "play") {
-    drawNextEnemy();
-  }
+  if(activeStage===ANOTHER_STAGE)anotherFight.hud();
+  else if (gameState === "play") drawNextEnemy();
 
   // 一時停止
   if (gameState === "pause") {
@@ -426,7 +449,9 @@ function draw() {
   }
 
   if(activeStage===1)drawFinalFinish();
-  else if(gameState==="win"){
+  else if(gameState==="win"&&activeStage===ANOTHER_STAGE){
+    drawOverlay();drawMessage("ANOTHER / CLEAR","一枚目を突破　/　この先のカードは制作予定");
+  }else if(gameState==="win"){
     drawOverlay();
     drawMessage("STAGE 02 CLEAR","訓練＋"+(IMPACT_OPPONENTS.length-1)+"戦突破　/　Enter・クリックでステージ画面へ");
   }
@@ -437,7 +462,7 @@ function draw() {
 
     drawMessage(
       "GAME OVER",
-      "突破ラウンド：" + score
+      activeStage===ANOTHER_STAGE?"ANOTHER　/　開幕からリトライ":"突破ラウンド：" + score
     );
 
     ctx.save();

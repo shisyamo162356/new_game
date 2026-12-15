@@ -135,10 +135,11 @@ function updatePlayer(dt) {
   }
   const prevBottom = player.y + player.h;
   const wasGrounded=player.isGrounded;
+  const bellyDive=activeStage===ANOTHER_STAGE&&anotherFight.canImpact();
 
   if (!player.isGrounded && !isPetrified(player) && controls.down("dive")) {
     player.vy = Math.max(player.vy, FAST_FALL_SPEED);
-    if(activeStage===2&&!player.impactDive){
+    if((activeStage===2||bellyDive)&&!player.impactDive){
       player.impactDive=true;
       player.impactDiveHeight=Math.max(0,floor.y-prevBottom);
     }
@@ -152,6 +153,11 @@ function updatePlayer(dt) {
   player.y += player.vy * dt;
 
   collideWithFloor(prevBottom);
+  if(bellyDive){
+    if(!wasGrounded&&player.isGrounded&&player.impactDive&&!isPetrified(player))
+      anotherFight.bellyLanding(player.x+player.w/2,player.impactDiveHeight);
+    if(player.isGrounded||isPetrified(player))player.impactDive=false;
+  }
   if(activeStage===2){
     if(!wasGrounded && player.isGrounded){
       if(impactPerks.emerge){
@@ -197,7 +203,9 @@ function damagePlayer(damage,checkedShip=false) {
   if(shipParryInvulnerable())return 0;
   if(impactAbsorbHit()){player.hitTimer=HIT_TIME;return 0;}
   if(!checkedShip&&!shipIs("parry")&&shipIncoming())return 0;
-  const lost = Math.min(player.hp, damage);
+  // Practice still takes the real collision path, including the usual hit timer.
+  const hpFloor = anotherFight.recordPracticeHit() ? .25 : 0;
+  const lost = Math.min(Math.max(0,player.hp-hpFloor), damage);
   player.hp -= lost;
   if(lost>0)loseReplayBadge("noDamage");
   player.hitTimer = HIT_TIME;

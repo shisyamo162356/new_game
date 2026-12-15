@@ -91,7 +91,7 @@ const shipPicker=(()=>{
   if(e.key==="Enter"&&(rail.contains(e.target)||!e.target.closest?.("button"))){e.preventDefault();$("launchShip").click();}
  });
  return {
-  open(id,name,dev){$("shipDestination").textContent="STAGE "+String(id).padStart(2,"0")+" / "+name+(dev?" / DEV":"");},
+  open(id,name,dev){$("shipDestination").textContent=(id===ANOTHER_STAGE?"ANOTHER":"STAGE "+String(id).padStart(2,"0"))+" / "+name+(dev?" / DEV":"");},
   focus(){select(selected,true);},
   current:()=>entries[selected][0],move
  };

@@ -67,6 +67,70 @@
       <p id="saveNote" class="save-note" role="status"></p>
       <div class="difficulty-line"><div id="difficulty" class="difficulty" aria-label="難易度・全回復回数"><span>全回復枠</span><button type="button" data-level="easy">イージー <b>10</b></button><button type="button" data-level="normal" aria-pressed="true">ノーマル <b>05</b></button><button type="button" data-level="hard">ハード <b>02</b></button></div></div>
     </section>
+    <section class="deck-page another-intro" data-screen="anotherIntro" hidden>
+      <div class="deck-heading"><div><span class="eyebrow">ANOTHER / BOSS ONLY</span><h2 tabindex="-1">アナザーワールド</h2></div></div>
+      <div id="anotherArena" class="another-arena" data-beat="entry">
+        <svg viewBox="0 0 640 330" role="img" aria-label="プレイヤーのキューブと、左右で目の色が違う猫耳と二本尻尾のキューブ">
+          <defs>
+            <radialGradient id="anotherFog"><stop stop-color="#4b2455"/><stop offset="1" stop-color="#111325"/></radialGradient>
+            <linearGradient id="anotherBody" x2="1" y2="1"><stop stop-color="#a84865"/><stop offset="1" stop-color="#512c56"/></linearGradient>
+            <pattern id="anotherGrid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#9d73a0" stroke-opacity=".15"/></pattern>
+          </defs>
+          <rect width="640" height="330" fill="url(#anotherFog)"/>
+          <rect x="0" y="246" width="640" height="84" fill="#171630"/>
+          <rect y="246" width="640" height="84" fill="url(#anotherGrid)"/>
+          <path d="M0 246H640" stroke="#c688b5" stroke-opacity=".48" stroke-width="2"/>
+          <g transform="translate(320 66)">
+            <g class="another-portal" fill="none" stroke="#ffb6de">
+              <ellipse rx="112" ry="17" stroke-width="1.5"/><ellipse rx="86" ry="10" stroke-opacity=".65"/>
+              <path d="M0-32V32M-128 0H128M-40-19 40 19m-80 0 80-38" stroke-opacity=".45"/>
+              <path d="m-101-19 5-8 5 8-5 8zm190 1 5-8 5 8-5 8zM-5 36 0 28l5 8-5 8z" fill="#ffd7ec"/>
+            </g>
+          </g>
+          <g transform="translate(320 117)">
+            <g class="another-cat">
+              <g class="another-cat-aura" aria-hidden="true">
+<defs>
+ <linearGradient id="anotherAuraFlame" x1="0%" y1="100%" x2="70%" y2="3%"><stop stop-color="#512dad" stop-opacity=".45"/><stop offset=".57" stop-color="#7952ec" stop-opacity=".72"/><stop offset="1" stop-color="#66a9ff" stop-opacity=".29"/></linearGradient>
+ <linearGradient id="anotherAuraRibbon" x1="12%" y1="77%" x2="76%" y2="3%"><stop stop-color="#426eff" stop-opacity=".19"/><stop offset=".62" stop-color="#7685ff" stop-opacity=".79"/><stop offset="1" stop-color="#b8aeff" stop-opacity=".10"/></linearGradient>
+</defs>
+ <path class="another-aura-back" fill="url(#anotherAuraFlame)" d="M-83 46C-101 24-98 1-86-16c13-19 16-30 13-46 21 17 25 31 17 43 21-9 31-36 30-49 18 13 19 34 16 43 15-10 23-23 29-44 12 14 17 29 12 47 18-13 30-22 34-43 16 12 23 30 16 50 10-6 14-13 16-20 8 32 0 69-20 80Z"/>
+ <path class="another-aura-wing another-aura-wing-left" fill="url(#anotherAuraRibbon)" d="M-80 39C-93 17-86 0-76-16c9-14 8-24 9-33 11 16 15 25 3 43 16-13 23-29 25-49 18 23 2 63-18 85Z"/>
+ <path class="another-aura-wing another-aura-wing-right" fill="url(#anotherAuraRibbon)" d="M72 39C88 25 94 8 91-7c-6 14-15 19-23 19 14-26 14-42 4-57-2 15-13 27-27 39-13 11-15 31-10 44Z"/>
+ <path class="another-aura-thread" fill="none" stroke="#8e8dff" stroke-opacity=".53" stroke-width="1.7" d="M-89 18C-88 1-77-10-77-26M77 23c6-8 10-19 8-28M50-19c11-10 14-21 15-29"/>
+</g>
+              <path d="M-41-38-29-68-4-38ZM41-38 29-68 4-38Z" fill="#c45169" stroke="#28182b" stroke-width="4" stroke-linejoin="round"/>
+              <rect x="-42" y="-42" width="84" height="84" rx="2" fill="#ab536f" stroke="#28182b" stroke-width="4"/>
+              <path d="M-39-39H39V-35H-39Z" fill="#d77a89"/>
+              <path d="M-39 29H39V39H-39ZM32-34H39V29H32Z" fill="#854160"/>
+              <rect x="-23" y="-8" width="10" height="10" fill="#fc424f"/>
+              <rect x="13" y="-8" width="10" height="10" fill="#ffe272"/>
+            </g>
+          </g>
+          <g transform="translate(320 225)">
+            <g class="another-pilot">
+              <g class="another-pilot-step">
+                <path d="m-19-17 7-6h31v41l-7 6h-31z" fill="#215b77" stroke="#b5efff" stroke-width="2"/>
+                <path d="M-13-17h30v34h-30z" fill="#47a4b8"/><path d="M-8-6h5v8h-5zm12 0h5v8H4z" fill="#e0fcff"/>
+              </g>
+            </g>
+          </g>
+        </svg>
+        <div class="another-battle-title" id="anotherBattleTitle" hidden>戦闘開始！</div>
+      </div>
+      <div class="another-dialogue" id="anotherDialogue" aria-live="polite">
+        <span class="eyebrow" id="anotherSpeaker">SIGNAL / 接近中</span>
+        <p id="anotherLine">……</p>
+      </div>
+      <div class="another-controls">
+        <button type="button" id="anotherNext" hidden>次へ ▸</button>
+        <div class="another-choices" id="anotherChoices" hidden>
+          <button type="button" id="anotherRetreat">撤退</button>
+          <button type="button" id="anotherRefuse">だが断る</button>
+        </div>
+        <button type="button" id="anotherBack" hidden>← ステージ選択</button>
+      </div>
+    </section>
     <section class="deck-page" data-screen="replays" hidden>
       <div class="deck-heading"><div><span class="eyebrow">ARCHIVE / CLEAR REPLAY</span><h2 tabindex="-1">クリアリプレイ</h2></div><button type="button" data-route="stages">← ステージ選択</button></div>
       <p id="replayArchiveStatus" class="deck-note" role="status"></p>
@@ -266,7 +330,7 @@
     <script src="bosses.js"></script>
     <script src="effects.js"></script>
     <script src="mouse.js"></script>
-    <script src="gameAudio.js?v=boot-1"></script>
+    <script src="gameAudio.js?v=another-1"></script>
     <script src="guide.js"></script>
     <script src="difficulty.js"></script>
     <script src="arenaUI.js"></script>
@@ -278,11 +342,20 @@
     <script src="clearReplay.js"></script>
     <script src="phasePractice.js"></script>
     <script src="shipSelect.js"></script>
+    <script src="anotherIntro.js"></script>
     <script src="campaign.js"></script>
     <script src="padMenu.js"></script>
     <script src="controls.js"></script>
     <script src="ships.js"></script>
     <script src="shipProgress.js"></script>
+    <script src="anotherSpellTail.js"></script>
+    <script src="anotherPawNormal.js"></script>
+    <script src="anotherLeafSpell.js"></script>
+    <script src="anotherThirdNormal.js"></script>
+    <script src="anotherBellySpell.js"></script>
+<script src="anotherLateSpells.js"></script>
+<script src="anotherMirrorSpell.js"></script>
+    <script src="anotherFight.js"></script>
     <script src="main.js"></script>
     <script src="boot.js"></script>
 </body>

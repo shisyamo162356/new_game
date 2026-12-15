@@ -4,6 +4,9 @@ const campaignUI = (() => {
   const deck=$("campaignDeck"), combat=$("combatDeck"), rail=$("stageRail");
   const pages=[...deck.querySelectorAll("[data-screen]")];
   const progressKey="stompRush2.progress.v1";
+  const anotherKey="stompRush2.anotherUnlocked.v1", anotherCode="200002";
+  let anotherUnlocked=false;
+  try{anotherUnlocked=localStorage.getItem(anotherKey)==="1";}catch{}
   let screen="home", runStage=null, rewarded=false, saveMessage="";
   let developerVisible=false, developerAuthorized=false, developerEnabled=false, testRun=false;
   const skillIds=new Set(IMPACT_SKILLS.map(s=>s.id));
@@ -46,7 +49,8 @@ const campaignUI = (() => {
   function openShips(id,round=1,phase=""){
     pendingShipRun={id,round,phase};
     restoreDev.set(id,{round,phase});
-    shipPicker.open(id,id===1?"原点の連戦":IMPACT_TITLE,developerEnabled);
+    $("launchShip").textContent=id===ANOTHER_STAGE?"この機体で進む ↗":"この機体で出撃 ↗";
+    shipPicker.open(id,id===ANOTHER_STAGE?"アナザーステージ":id===1?"原点の連戦":IMPACT_TITLE,developerEnabled);
     show("ships");
     shipPicker.focus();
   }
@@ -62,12 +66,12 @@ const campaignUI = (() => {
       card.dataset.locked=String(!open);
       const testOpen=open&&!normalOpen, playable=id<=2 && open;
       const stageName=id===1?"原点の連戦":id===2?IMPACT_TITLE:"準備中";
-      const label=playable ? (testOpen?"DEV / PLAYTEST":cleared?"CLEAR / REPLAY":id===1?"10 ROUND DUEL":IMPACT_OPPONENTS.length+" ROUND / PROTOTYPE") : testOpen?"DEV / COMING SOON":open?"OPEN / COMING SOON":"LOCKED";
+      const label=playable ? (testOpen?"DEV / PLAYTEST":cleared?"CLEAR / REPLAY":id===1?"10 ROUND DUEL":IMPACT_OPPONENTS.length+" ROUND DUEL") : testOpen?"DEV / COMING SOON":open?"OPEN / COMING SOON":"LOCKED";
       const description=id===1?"稽古の門番から月華の弾幕守まで。":id===2?"急降下のチュートリアルから、"+(IMPACT_OPPONENTS.length-1)+"体の仕掛けに挑戦。":testOpen?"開発用に解放中。本編は未実装。":"解放済み。ステージ本編は制作予定。";
       card.innerHTML='<span class="eyebrow">STAGE '+pad(id)+'</span><div class="stage-thumb">'+(open?'<span class="stage-tile" aria-hidden="true">'+(id===1?'▾':id===2?'⬇':'…')+'</span>':lockArt)+'</div><span class="eyebrow">'+label+'</span><h3>'+(open?stageName:"未解放")+'</h3><p>'+(open?description:"前のステージをクリアして解放。")+'</p>';
       if(playable){
         const start=document.createElement("button");start.type="button";start.id=id===1?"launchStage":"launchStage2";
-        start.textContent=cleared?"もう一度挑戦":id===2?"試作ステージに挑戦":"挑戦する";
+        start.textContent=cleared?"もう一度挑戦":"挑戦する";
         if(developerEnabled){
           const wrap=createStageLabel("label","開発者モード：開始する敵","dev-round-picker");
           const pick=document.createElement("select");
@@ -101,12 +105,29 @@ const campaignUI = (() => {
         card.append(start);
       }
       rail.append(card);
+      if(id===2&&anotherUnlocked)rail.append(anotherStageCard());
     }
     $("stageProgress").textContent=developerEnabled?"DEV 全 "+stageCount+" 枠を表示":"解放 "+Array.from({length:stageCount},(_,i)=>i+1).filter(unlocked).length+" / "+stageCount;
     $("coinCount").textContent=String(progress.coins);
     $("saveNote").textContent=developerEnabled?"開発者モード：対戦結果・コインは通常セーブに反映されません。":saveMessage;
     rail.scrollLeft=prev;
     scrollButtons();
+  }
+  function anotherStageCard(){
+    const card=label("article","","stage-card unlocked another-stage");
+    card.dataset.stage="another";card.dataset.locked="false";card.tabIndex=-1;
+    const thumb=label("div","","stage-thumb");
+    const icon=label("span","✦","stage-tile");icon.setAttribute("aria-hidden","true");thumb.append(icon);
+    const status=label("button","アナザーワールドへ");status.type="button";
+    status.addEventListener("click",()=>{if(gameState==="title"&&screen==="stages"&&anotherUnlocked)openShips(ANOTHER_STAGE);});
+    card.append(label("span","ANOTHER / SECRET","eyebrow"),thumb,label("span","BOSS ONLY","eyebrow"),
+      label("h3","アナザーステージ"),label("p","道中なし。強敵とのボス戦だけに挑む、隠しステージ。キーボードのボムはこのステージだけQ。"),status);
+    return card;
+  }
+  function anotherRetreat(){
+    anotherUnlocked=false;
+    try{localStorage.removeItem(anotherKey);}catch{}
+    show("home");
   }
   function saveProgress(next){
     if(!saveAllowed)return false;
@@ -223,6 +244,10 @@ const campaignUI = (() => {
   $("launchShip").addEventListener("click",()=>{
     if(gameState!=="title"||screen!=="ships"||!pendingShipRun)return;
     const {id,round,phase}=pendingShipRun;
+    if(id===ANOTHER_STAGE){
+      if(anotherUnlocked)show("anotherIntro",true,shipPicker.current());
+      return;
+    }
     startGame(id,round,phase,shipPicker.current());
   });
 
@@ -270,7 +295,9 @@ const campaignUI = (() => {
     }
     if(focusKey)[...wrap.querySelectorAll("button")].find(b=>b.dataset.machineToggle===focusKey)?.focus({preventScroll:true});
   }
-  function show(next,focus=true){
+  function show(next,focus=true,anotherShip){
+    if(next==="anotherIntro"&&!anotherUnlocked)return;
+    if(screen==="anotherIntro"&&next!=="anotherIntro")anotherIntro.close();
     if(next==="developer"&&!developerVisible)return;
     if(next!=="combat"&&!pages.some(p=>p.dataset.screen===next))return;
     if(screen==="replays"&&next!=="replays")clearReplay.closeArchive();
@@ -284,6 +311,7 @@ const campaignUI = (() => {
     if(next==="controls")updateControlManual();
     if(next==="stages")renderStages();
     if(next==="replays")clearReplay.openArchive(developerEnabled);
+    if(next==="anotherIntro")anotherIntro.open({retreat:anotherRetreat,back:()=>show("stages"),battle:()=>startAnotherFight(anotherShip)});
     if(next==="shop"){
       $("shopStatus").textContent=developerEnabled?"開発者モードでは更衣室で全アイテムを試せます。コイン・所持データは変更しません。":!saveAllowed?saveMessage:"購入したアイテムは更衣室から装着できます。";
       renderShop();
@@ -295,7 +323,7 @@ const campaignUI = (() => {
     if(next==="wardMachines"){$("wardMachinesStatus").textContent=developerEnabled?"DEV / \u5168\u6a5f\u4f53Lv10\u3002\u5207\u66ff\u306f\u3053\u306e\u30bf\u30d6\u306e\u8a66\u904a\u306e\u307f\u3002":"";renderMachines();}
     if(focus){
       if(next==="combat"){window.scrollTo({top:0,left:0,behavior:"instant"});canvas.focus({preventScroll:true});}
-      else deck.querySelector("[data-screen='"+next+"'] [tabindex='-1']")?.focus({preventScroll:true});
+      else if(next!=="anotherIntro"||document.getElementById("anotherNext").hidden)deck.querySelector("[data-screen='"+next+"'] [tabindex='-1']")?.focus({preventScroll:true});
     }
   }
   document.addEventListener("keydown",e=>{
@@ -310,7 +338,7 @@ const campaignUI = (() => {
     }
     if(e.key==="Escape"&&screen!=="home") {
       playMenuCue("back");
-      show((screen==="replays"||screen==="ships")?"stages":["controls","input","enemies","developer"].includes(screen)?"options":["wardAppearance","wardSkills","wardMachines"].includes(screen)?"wardrobe":"home");
+      show((screen==="replays"||screen==="ships"||screen==="anotherIntro")?"stages":["controls","input","enemies","developer"].includes(screen)?"options":["wardAppearance","wardSkills","wardMachines"].includes(screen)?"wardrobe":"home");
     }
     if(e.key==="Enter"&&screen==="home"&&!e.target?.closest?.("button,a,input")){
       e.preventDefault();playMenuCue("confirm");show("stages");
@@ -319,15 +347,24 @@ const campaignUI = (() => {
   $("developerLogin").addEventListener("submit",e=>{
     e.preventDefault();
     if(!developerVisible||screen!=="developer")return;
-    const field=$("developerCode"), code=field.value;
+    const field=$("developerCode"), code=field.value.trim().normalize("NFKC");
     field.value="";
+    if(code===anotherCode){
+      anotherUnlocked=true;
+      try{localStorage.setItem(anotherKey,"1");}catch{}
+      show("stages");
+      const another=rail.querySelector("[data-stage=another]");
+      another?.focus({preventScroll:true});
+      another?.scrollIntoView({block:"nearest",inline:"center",behavior:"instant"});
+      scrollButtons();
+      return;
+    }
     if(code!=="114514"){
       $("developerStatus").textContent="パスワードが違います。";
       field.focus();
       return;
     }
     developerAuthorized=true;
-    $("developerLogin").hidden=true;
     $("developerSwitchPanel").hidden=false;
     $("developerStatus").textContent="認証済み。このタブでON/OFFを切り替えられます。";
     $("developerEnabled").focus();
@@ -377,6 +414,7 @@ const campaignUI = (() => {
     show,
     begin(stage){runStage=stage;rewarded=false;testRun=developerEnabled;show("combat");},
     shiftShip(dir){return screen==="ships"&&shipPicker.move(dir);},
+    canEnterAnother(){return anotherUnlocked;},
     isDeveloperEnabled(){return developerEnabled;},
     isTestRun(){return testRun;},
     hasSkill(id){return skillIds.has(id)&&loadout().equippedSkills.includes(id);},

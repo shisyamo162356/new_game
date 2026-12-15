@@ -29,14 +29,15 @@ function updateArenaGuide() {
   const finishing = final?.move==="finishCharge" || final?.move==="finishBurst";
   const bombMode = inBombPhase();
   const wallShoot = forgeWallShotMode() || forgeLastBombMode();
+  const another=activeStage===ANOTHER_STAGE, anotherBombs=another?anotherFight.bombsEarned():0;
   const stolen=(final?.stolenTime??0)>0;
   const bombActive=isBombActive(), charge=impactCharged(), buried=impactBuried();
-  const stamp = [bombMode,wallShoot,power.bombsLeft,bombActive,boss?.bodyAimed,laser?.moveToLive,finishing,shieldEnabled,stolen,warning,rings,charge,buried,controls.inputDevice(),controls.version(),controls.focused(),selectedShip,shipState.pips].join("|");
+  const stamp = [bombMode,wallShoot,another,anotherBombs,power.bombsLeft,bombActive,boss?.bodyAimed,laser?.moveToLive,finishing,shieldEnabled,stolen,warning,rings,charge,buried,controls.inputDevice(),controls.version(),controls.focused(),selectedShip,shipState.pips,anotherFight.inSpell()].join("|");
   if (stamp === guideStamp) return;
   guideStamp = stamp;
   const pad=controls.inputDevice()==="gamepad";
   const shoot=pad?controlLabel("primary"):"左クリック / "+controlLabel("primary");
-  const bomb=controlLabel("bomb");
+  const bomb=another&&!pad?"Q":controlLabel("bomb");
   actionLabel.textContent = warning ? "⚠ 耐久に備える" : finishing ? "✷ "+shoot+" 連打" : wallShoot ? "◎ ショット / ✷ ボム" : bombMode ? "✷ ボム" : "◎ ショット";
   shieldStatus.textContent=bombActive ? "盾ボム 発動中" : stolen ? "盾 奪取中" : buried ? "盾 停止中（潜行）" : charge ? "チャージ盾 発動中" : controlLabel("guard")+"：盾 "+(shieldEnabled?"ON":"OFF");
   shieldStatus.parentElement.dataset.guard=bombActive?"bomb":stolen?"stolen":buried?"buried":charge?"charged":shieldEnabled?"on":"off";
@@ -44,11 +45,12 @@ function updateArenaGuide() {
   if(shipIs("shooter"))shieldStatus.textContent="SHOOTER ｜ 盾なし";
   if(shipIs("beginner")&&!bombActive&&!stolen&&!buried&&!charge&&shieldEnabled)shieldStatus.textContent=controlLabel("guard")+"：盾 ON（3枚）";
   if(shipIs("parry")&&!finishing){actionLabel.textContent=shipState.pips===3?"✦ バースト準備完了":"◇ パリィ "+shipState.pips+" / 3";bindingLabel.textContent=shoot+(bombMode?" ｜ ボム "+bomb:"");}
+  if(another)bindingLabel.textContent+=" ｜ ボム "+bomb;
   if(controls.focused())bindingLabel.textContent+=" ｜ 低速";
   actionLabel.classList.toggle("bomb-mode", bombMode);
-  chargesLabel.hidden = !bombMode && !bombActive;
+  chargesLabel.hidden = !another && !bombMode && !bombActive;
   chargesLabel.classList.toggle("is-empty",power.bombsLeft===0);
-  renderResourcePips(chargesLabel,"ボム",power.bombsLeft,bombStock());
+  renderResourcePips(chargesLabel,"ボム",power.bombsLeft,another?Math.max(1,anotherBombs):bombStock());
   aimCard.classList.toggle("active-guide", !!boss || rings);
   gapCard.classList.toggle("active-guide", !!boss || rings);
   stopCard.classList.toggle("active-guide", !!laser && !laser.moveToLive);

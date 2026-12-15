@@ -4,7 +4,8 @@ const soundtrack = {
   normal: new Audio("audio/necropolis.mp3"),
   boss: new Audio("audio/desire-drive.mp3"),
   stage2Normal: new Audio("audio/karakuri-spirits-meikai.mp3"),
-  stage2Boss: new Audio("audio/pure-furies.mp3")
+  stage2Boss: new Audio("audio/pure-furies.mp3"),
+  another: new Audio("audio/another-boss.mp3")
 };
 const volumeKey="stompRush2.audio.v1";
 const volume={bgm:26,se:100};
@@ -20,6 +21,13 @@ for (const track of Object.values(soundtrack)) {
 const audioButton = document.getElementById("audioToggle");
 let audioEnabled = true, audioUnlocked = false, currentMusic = null, soundContext = null;
 let musicIntent = "";
+let anotherBattleMusic = false;
+function setAnotherBattleMusic(on){
+  if(anotherBattleMusic===on)return;
+  anotherBattleMusic=on;musicIntent="";
+  if(on)unlockGameAudio();
+  else syncGameAudio();
+}
 let replayPreviewPlaying=false;
 const replayPreviewVideo=document.getElementById("replayVideo");
 function setReplayPreviewPlaying(playing){
@@ -88,7 +96,11 @@ const sfx = {
   laserStop:    ["sawtooth",830, 190,.29,  .115, .10],
   laserMove:    ["triangle",320,1450,.26,  .21,  .10],
   finishCharge: ["triangle",220, 460,.20,  .19,  .026],
-  survivalAlarm:["sawtooth",320, 675,.34,  .18,  .100]
+  survivalAlarm:["sawtooth",320, 675,.34,  .18,  .100],
+  anotherSpin:  ["triangle",1140,1650,.06,.12,.067],
+  anotherOrb:   ["sine",205,66,.24,.27,.16],
+  pawBell:      ["sine",1397,1388,.40,.23,.16],
+  pawBellOvertone:["sine",3470,3410,.145,.10,.16]
 };
 
 const titleAudioStatus=document.getElementById("titleAudioStatus");
@@ -99,8 +111,8 @@ function syncAudioLabel(){
   audioButton.textContent=!audioEnabled?"♪ 音をオン":retry?"♪ 音を鳴らす":!audioUnlocked&&waiting?"♪ 音を鳴らす":"♪ 音 ON";
   audioButton.setAttribute("aria-pressed",String(audioEnabled&&!retry&&(audioUnlocked||titleState==="playing")));
   const message=!audioEnabled?"音はオフです。":volume.bgm===0?"BGM音量が0%です。オプションで調整できます。":
-    titleState==="playing"?"♫ タイトルBGM 再生中":titleState==="error"?"タイトル曲を読み込めません。♪ 音を鳴らす で再試行できます。":
-    titleState==="loading"?"タイトルBGMを準備中…":"♪ 音を鳴らす、または最初のキー・クリックでBGMが流れます。";
+    titleState==="playing"?(anotherBattleMusic?"♫ アナザー戦闘BGM 再生中":"♫ タイトルBGM 再生中"):titleState==="error"?"BGMを読み込めません。♪ 音を鳴らす で再試行できます。":
+    titleState==="loading"?"BGMを準備中…":"♪ 音を鳴らす、または最初のキー・クリックでBGMが流れます。";
   if(titleAudioStatus.textContent!==message)titleAudioStatus.textContent=message;
 }
 function unlockGameAudio() {
@@ -110,7 +122,7 @@ function unlockGameAudio() {
   if (!soundContext && AudioEngine) soundContext = new AudioEngine();
   if (soundContext?.state === "suspended") soundContext.resume().catch(() => {});
   if(gameState==="title"&&["ready","blocked","error"].includes(titleState)) {
-    if(titleState==="error")soundtrack.title.load();
+    if(titleState==="error")(anotherBattleMusic?soundtrack.another:soundtrack.title).load();
     musicIntent="";
   }else if (!currentMusic || currentMusic.paused) musicIntent = "";
   syncGameAudio();
@@ -119,8 +131,8 @@ function syncGameAudio() {
   if(document.body.dataset.boot==="pending"||replayPreviewPlaying)return;
   const onTitle=gameState==="title"&&!document.hidden;
   const battle = gameState==="play" || gameState==="pause";
-  const wanted=audioEnabled?(onTitle?"title":audioUnlocked&&battle
-    ?(activeStage===2?(round===IMPACT_OPPONENTS.length?"stage2Boss":"stage2Normal"):(round===ENEMY_TYPES.length?"boss":"normal")):""):"";
+  const wanted=audioEnabled?(onTitle?(anotherBattleMusic?"another":"title"):audioUnlocked&&battle
+    ?(activeStage===ANOTHER_STAGE?"another":activeStage===2?(round===IMPACT_OPPONENTS.length?"stage2Boss":"stage2Normal"):(round===ENEMY_TYPES.length?"boss":"normal")):""):"";
   const intent = wanted + "/" + gameState;
   if (intent === musicIntent) return;
   musicIntent = intent;
@@ -130,7 +142,7 @@ function syncGameAudio() {
     if (currentMusic) { currentMusic.pause(); currentMusic.currentTime = 0; }
     currentMusic = next;
   }
-  if(wanted==="title"){
+  if(onTitle&&(wanted==="title"||wanted==="another")){
     titleState=next.paused?"loading":"playing";
     next.play().then(()=>{
       if(ticket===musicAttempt){titleState="playing";syncAudioLabel();}

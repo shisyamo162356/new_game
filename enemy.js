@@ -93,7 +93,7 @@ const ENEMY_TYPES = [
 ];
 
 // ラウンドに対応する敵の種類
-function currentEnemyList(){return activeStage===2?IMPACT_OPPONENTS:ENEMY_TYPES;}
+function currentEnemyList(){return activeStage===ANOTHER_STAGE?ANOTHER_BOSS_LIST:activeStage===2?IMPACT_OPPONENTS:ENEMY_TYPES;}
 function getEnemyType() {
   const list=currentEnemyList();
   return list[(round - 1)%list.length];

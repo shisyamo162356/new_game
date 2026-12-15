@@ -40,6 +40,8 @@ function shipTarget(b,withGimmicks=false){
     if(!withGimmicks&&e.type.startsWith("impact")&&!impactHitboxOpen(e))continue;
     list.push({x:e.x+e.w/2,y:e.y+e.h/2,extra:0});
   }
+  const spell=activeStage===ANOTHER_STAGE?anotherFight.attackTarget():null;
+  if(spell)list.push({x:spell.x+spell.w/2,y:spell.y+spell.h/2,extra:0});
   if(activeStage===2&&withGimmicks){
     for(const h of bullets)if(h.alive&&(h.forgeKey||h.impactLesson||h.impactStyle==="bell")&&h.owner==="enemy")
       list.push({x:h.x+h.w/2,y:h.y+h.h/2,extra:145});
@@ -116,7 +118,8 @@ function shipMirrorShot(b){
 
 const SHIP_RIPPLE_SPEED=825, SHIP_RIPPLE_ERASE=.38;
 function shipParryDash(owner, x, y, sourceX=x){
-  const e=owner || enemies.find(actor=>actor.alive);
+  const another=activeStage===ANOTHER_STAGE&&anotherFight.attackTarget();
+  const e=owner || enemies.find(actor=>actor.alive) || another;
   // Opposite the side the player came from. At the arena edge, arc over the enemy.
   const cx=e?e.x+e.w/2:x, cy=e?e.y+e.h/2:y;
   const dir=x<cx?1:x>cx?-1:sourceX<x?1:sourceX>x?-1:player.facing||1;
@@ -131,7 +134,7 @@ function shipParryDash(owner, x, y, sourceX=x){
   if(player.isGrounded)player.jumpsLeft=MAX_JUMPS;
   player.impactDive=false;player.impactDiveHeight=0;player.facing=nx>=cx?-1:1;
   shipState.cutin={x,y,nx,ny,left:.29};
-  shipState.ripples.push({x:nx,y:ny,r:0,hit:false,target:e,seen:new WeakSet(),shotSeen:new WeakSet()});
+  shipState.ripples.push({x:nx,y:ny,r:0,hit:false,target:e,another:!!another,seen:new WeakSet(),shotSeen:new WeakSet()});
 }
 
 const SHIP_RIPPLE_DAMAGE=10;
@@ -216,7 +219,12 @@ function updateParryRipples(dt){
       return d+pad>=previous&&d-pad<=w.r;
     };
     shipRippleMechanisms(w,reaches);
+    if(activeStage===ANOTHER_STAGE)anotherFight.goldRipple(reaches);
     const e=w.target;
+    const spell=w.another&&activeStage===ANOTHER_STAGE&&anotherFight.attackTarget();
+    if(!w.hit&&spell&&reaches(spell.x+spell.w/2,spell.y+spell.h/2,spell.w/2)){
+      w.hit=anotherFight.damageAttack(SHIP_RIPPLE_DAMAGE);
+    }
     if(!w.hit&&e?.alive&&reaches(e.x+e.w/2,e.y+e.h/2,Math.max(e.w,e.h)/2)){
       w.hit=true;shipParryImpact(e,w);
     }
@@ -344,6 +352,8 @@ function shipParryAction(){
   if(shipState.pips===3&&!shipParryInvulnerable()){
     shipState.pips=0;shipState.cooldown=.65;shipState.parry=0;
     shipLocalClear(x,y,SHIP_BURST_RADIUS);
+    const spell=activeStage===ANOTHER_STAGE&&anotherFight.attackTarget();
+    if(spell&&Math.hypot(spell.x+spell.w/2-x,spell.y+spell.h/2-y)<=SHIP_BURST_RADIUS)anotherFight.damageAttack(10);
     for(const e of enemies)if(Math.hypot(e.x+e.w/2-x,e.y+e.h/2-y)<=SHIP_BURST_RADIUS)shipBurstTarget(e);
     shipMark("burst");playSfx("chargeHigh");createReflectEffect(x,y,true);triggerStompShake();
     return true;

@@ -43,7 +43,7 @@ function inBombPhase() {
 }
 
 function useShieldBomb() {
-  if (gameState !== "play" || !inBombPhase() || player.hp <= 0 ||
+  if (gameState !== "play" || (!inBombPhase()&&!anotherFight.canBomb()) || player.hp <= 0 ||
       isBombActive() || power.bombsLeft <= 0) return false;
   power.bombsLeft--;
   playSfx("bomb");

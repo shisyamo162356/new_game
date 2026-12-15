@@ -157,6 +157,7 @@ function collideBullet(b) {
   if(activeStage===2&&forgeInterceptBullet(b))return !!b.forgeReturn&&b.alive;
   if(activeStage===2&&impactInterceptBellBullet(b))return false;
   if(b.impactLesson)return false;
+  if(activeStage===ANOTHER_STAGE&&anotherFight.wallBlocks(b)){b.alive=false;return false;}
   if(shipMirrorShot(b))return false;
   if (b.owner === "enemy") {
     if (isBombActive() && !b.forgeKey && activeShields.some(orb => aabb(b, orb.sweep || orb))) {
@@ -176,6 +177,7 @@ function collideBullet(b) {
     }
     if(b.forgeKey||player.hp<=0)return false;
     const body=b.forgeOfuda||b.danmaku?endurancePlayerHitbox():player;
+    if(b.anotherNearMiss&&aabb(b,endurancePlayerHitbox(20)))return shipParryCatch(b,body)&&b.alive&&b.owner==="player";
     if(!aabb(b,body))return shipParryCatch(b,body)&&b.alive&&b.owner==="player";
     if(shipIncoming(b))return b.alive&&b.owner==="player";
     b.alive = false;
@@ -184,6 +186,7 @@ function collideBullet(b) {
     return false;
   }
 
+  if(activeStage===ANOTHER_STAGE&&anotherFight.hitShot(b))return false;
   if(activeStage===2){
     if(impactTryChainShot(b))return false;
     if(impactTryArmorReflect(b))return true;
@@ -247,9 +250,25 @@ function updateBullets(dt,realDt=dt) {
   for (const b of [...bullets]) {
     if (!b.alive||!shipBulletStep(b,dt)) continue;
     if(b.forgeReturn){updateForgeReturn(b,dt);if(!b.alive)continue;}
+    if(b.tailMotion&&b.owner==="enemy"){
+      const m=b.tailMotion;m.age+=dt;
+      if(m.age>=4.3){b.alive=false;continue;}
+      // The tails unfurl then detach into flight, rather than orbiting indefinitely.
+      const release=Math.max(0,Math.min(1,(1.95-m.age)/.62));
+      const a=(m.curl+m.swing*Math.sin(m.age*m.freq+m.offset))*release*dt,c=Math.cos(a),s=Math.sin(a),vx=b.vx;
+      b.vx=vx*c-b.vy*s;b.vy=vx*s+b.vy*c;
+    }
+    if(b.anotherLeaf&&b.owner==="enemy"){
+      const m=b.anotherLeaf;m.age+=dt;
+      const drift=m.wind*(.48+.52*Math.min(1,m.age*1.6));
+      b.vx=drift+Math.sin(m.age*m.freq+m.phase)*m.swing;
+    }
     const speed = Math.hypot(b.vx, b.vy);
     const edge=b.forgeWideEntry?187:b.forgeDot?96:BULLET_EDGE_MARGIN;
-    if (speed === 0) continue;
+    if(speed===0){
+      if(b.anotherAttack==="latePawGrain"||b.anotherAttack==="latePawMark")collideBullet(b);
+      continue;
+    }
     if (b.isBouncing) {
       b.x = Math.max(0, Math.min(WORLD.width - b.w, b.x));
       b.y = Math.max(0, Math.min(floor.y - b.h, b.y));
@@ -268,14 +287,33 @@ function updateBullets(dt,realDt=dt) {
 
       // 静止位置から始まる重なりも拾い、盾 → プレイヤー → 敵の順で処理。
       if (collideBullet(b) || !b.alive) break;
+      const fromX=b.x,fromY=b.y;
       b.x += b.vx * elapsed;
       b.y += b.vy * elapsed;
+      if(b.anotherMirror&&!b.mirrorFlipped)anotherFight.crossMirror(b,fromX,fromY);
+      if(b.anotherNearMiss&&b.owner==="enemy"){
+        // Skim a live 20x20 square around the player, not a saved aim coordinate.
+        const x=player.x+player.w/2,y=player.y+player.h/2;
+        const dx=b.x+b.w/2-x,dy=b.y+b.h/2-y,pad=10+Math.max(b.w,b.h)/2;
+        if(Math.abs(dx)<pad&&Math.abs(dy)<pad){
+          const axisX=Math.abs(dx)>=Math.abs(dy),out=(axisX?dx:dy)<0?-1:1;
+          if(axisX){
+            b.x=x+out*pad-b.w/2;
+            b.vy=Math.sign(b.vy||dy||1)*speed*.985;b.vx=out*speed*.173;
+          }else{
+            b.y=y+out*pad-b.h/2;
+            b.vx=Math.sign(b.vx||dx||1)*speed*.985;b.vy=out*speed*.173;
+          }
+        }
+      }
       b.travelDistance += speed * elapsed;
 
       if (b.isBouncing) {
         bounceAtWalls(b);
         b.lifeTimer -= elapsed;
         if (b.lifeTimer <= 1e-9) b.alive = false;
+      } else if (b.tailMotion&&anotherFight.returnTail(b)) {
+        break;
       } else if (b.x + b.w < -edge || b.x > WORLD.width + edge ||
                  b.y + b.h < -(b.forgeWideEntry?38:BULLET_EDGE_MARGIN) || b.y > WORLD.height + BULLET_EDGE_MARGIN) {
         b.alive = false;
@@ -305,7 +343,12 @@ function drawForgeGrains(){
 function drawBullets() {
   ctx.save();
   if(activeStage===2&&bullets.some(b=>b.forgeBeam!==undefined))drawForgeGrains();
-  for (const b of bullets) {
+  // Layered only in this pattern; the combat array stays in its original order.
+  const order=bullets.some(b=>b.anotherPawLayer)?
+    [...bullets.filter(b=>b.anotherPawLayer===23),
+     ...bullets.filter(b=>b.anotherPawLayer===24),
+     ...bullets.filter(b=>!b.anotherPawLayer)]:bullets;
+  for (const b of order) {
     if (!b.alive || b.forgeBeam!==undefined) continue;
     const x = b.x + b.w / 2, y = b.y + b.h / 2;
     const color = b.type === "normal" && !b.wasHostile
@@ -321,7 +364,10 @@ function drawBullets() {
       ctx.stroke();
     }
     ctx.fillStyle = color;
-    if(b.forgeOfuda){
+    if(b.anotherLeaf){
+      const m=b.anotherLeaf;
+      drawAnotherLeaf(ctx,x,y,b.w*.81,Math.atan2(b.vy,b.vx)+.58*Math.sin(m.age*m.freq+m.phase),b.forgeTint,true);
+    }else if(b.forgeOfuda||b.anotherOfuda){
       ctx.save();ctx.translate(x,y);ctx.rotate(Math.atan2(b.vy,b.vx)-Math.PI/2);
       ctx.fillStyle=b.forgeTint;ctx.fillRect(-4,-7,8,14);
       ctx.strokeStyle="#fff2df";ctx.lineWidth=1;ctx.strokeRect(-3.5,-6.5,7,13);
@@ -346,6 +392,18 @@ function drawBullets() {
       ctx.fillStyle="#d4ffb8";ctx.fillRect(x-2,y-2,4,4);
     }else if(b.shipBloom&&!b.wasHostile){
       ctx.fillStyle="#a4eeb9";ctx.beginPath();ctx.arc(x,y,3.4,0,2*Math.PI);ctx.fill();
+    }else if(b.anotherCoat){
+      const r=b.anotherCoat;
+      ctx.globalAlpha=.20;ctx.fillStyle=b.forgeTint;ctx.beginPath();ctx.arc(x,y,r,0,2*Math.PI);ctx.fill();
+      ctx.globalAlpha=.73;ctx.strokeStyle=b.forgeTint;ctx.lineWidth=1.1;ctx.stroke();
+      ctx.globalAlpha=1;ctx.fillStyle=b.forgeTint;ctx.beginPath();ctx.arc(x,y,b.w/2,0,2*Math.PI);ctx.fill();
+      ctx.fillStyle="#fff5e9";ctx.beginPath();ctx.arc(x,y,b.w*.17,0,2*Math.PI);ctx.fill();
+    }else if(b.anotherPawInk){
+      ctx.fillStyle=b.forgeTint;
+      const s=b.w/9;
+      for(const [dx,dy,r] of [[0,1.35,3.15],[-3.5,-1.05,1.25],[-1.35,-3.3,1.25],[1.35,-3.3,1.25],[3.5,-1.05,1.25]]){
+        ctx.beginPath();ctx.arc(x+dx*s,y+dy*s,r*s,0,2*Math.PI);ctx.fill();
+      }
     }else if(b.forgeDot){
       ctx.fillStyle=b.forgeTint||(b.danmaku==="aim"?"#ff8db6":"#81edff");
       ctx.beginPath();ctx.arc(x,y,b.w*.58,0,Math.PI*2);ctx.fill();

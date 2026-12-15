@@ -258,3 +258,56 @@ body[data-pad-ui="active"] :is(.stage-rail,.ship-rail){scroll-padding-inline:8px
 .replay-legend{padding:.40rem .60rem;margin:.45rem 0;background:#17243b;border-left:2px solid #546880;color:#ccd9ed;font-size:.75rem;line-height:1.45}.replay-legend p{margin:.22rem 0}.replay-legend p:nth-child(1)>b{color:#88f6a7}.replay-legend p:nth-child(2)>b{color:#ffe483}.replay-legend p:nth-child(3)>b{color:#ff9099}
 
 .replay-preview-settings{margin-top:.6rem;font-size:.75rem}
+
+/* Hidden boss-only stage: separate from numbered progression. */
+.stage-card.another-stage{border-color:#d17cff;background:linear-gradient(150deg,#271735,#111c30 65%);}
+.another-stage .stage-thumb{background:radial-gradient(ellipse at 50% 48%,#8c256950,#292349 62%,#131b2e);}
+.another-stage .stage-tile{color:#ffd1ff;text-shadow:0 0 12px #e884ff;}
+.another-stage .eyebrow{color:#efadff;}
+.another-stage:focus{outline:2px solid #f4baff;outline-offset:-3px;}
+
+/* Another: out-of-battle cutscene. The sprites share the combat cube silhouette. */
+.another-intro { --another-edge:#9c5f9b; }
+.another-arena { position:relative; overflow:hidden; border:1px solid var(--another-edge); border-radius:12px; background:#131427; }
+.another-arena svg { display:block; width:100%; height:auto; max-height:50dvh; }
+.another-pilot { animation:another-walk 1.2s linear both; }
+.another-pilot-step { animation:another-step .2s ease-in-out 6; }
+.another-cat { animation:another-cat-in .77s cubic-bezier(.2,.8,.3,1) .88s both; }
+.another-portal { animation:another-portal-in 1.14s ease-out .67s both; }
+.another-dialogue { min-height:82px; margin-top:12px; padding:12px 16px; border:1px solid var(--another-edge); border-radius:10px; background:#171627; }
+.another-dialogue p { margin:.45em 0 0; font-size:clamp(.95rem,2vw,1.18rem); color:#f7e5f0; line-height:1.6; }
+.another-intro .eyebrow { color:#f2a1ce; }
+.another-controls { display:flex; gap:10px; margin-top:12px; min-height:46px; }
+.another-choices { display:flex; gap:10px; flex-wrap:wrap; }
+.another-controls [hidden], .another-battle-title[hidden] { display:none; }
+.another-battle-title { display:grid; position:absolute; inset:0; place-items:center; color:#ffe9f2; background:#32143199; text-shadow:0 0 18px #f577bc; font-weight:950; font-size:clamp(2rem,7vw,4rem); pointer-events:none; animation:another-title-in .5s ease-out both; }
+@keyframes another-walk { from { transform:translateX(360px); } to { transform:translateX(0); } }
+@keyframes another-step { 50% { transform:translateY(-4px) rotate(-3deg); } }
+@keyframes another-cat-in { from { transform:translateY(-180px) scale(.92); opacity:0; } 70% { opacity:1; } to { transform:translateY(0) scale(1); opacity:1; } }
+@keyframes another-portal-in { 0% { transform:scaleX(.05); opacity:0; } 38% { transform:scaleX(1); opacity:1; } 100% { transform:scaleX(1.12); opacity:0; } }
+@keyframes another-title-in { from { opacity:0; transform:scale(1.1); } to { opacity:1; transform:scale(1); } }
+.another-arena:not([data-beat="entry"]) .another-pilot,
+.another-arena:not([data-beat="entry"]) .another-pilot-step,
+.another-arena:not([data-beat="entry"]) .another-cat,
+.another-arena:not([data-beat="entry"]) .another-portal { animation:none; }
+.another-arena:not([data-beat="entry"]) .another-portal { opacity:0; }
+@media(prefers-reduced-motion:reduce) {
+  .another-intro *, .another-intro *::before { animation:none!important; }
+  .another-portal { opacity:0; }
+}
+
+/* On refusal, one emphasized beat, not a strobe. */
+.another-arena[data-beat="challenge"] { border-color:#fa9cc9; box-shadow:0 0 22px #d972af48; }
+.another-arena[data-beat="challenge"] .another-cat { animation:another-challenge-beat .46s cubic-bezier(.16,.9,.38,1) both; }
+@keyframes another-challenge-beat { from { transform:scale(1.13); filter:drop-shadow(0 0 14px #ffd0ed); } to { transform:scale(1); filter:none; } }
+
+/* Foxfire mantle: paint remains behind the square; no pulsing or flashes. */
+.another-cat-aura { pointer-events:none; }
+@media(prefers-reduced-motion:no-preference){
+ .another-aura-back{transform-origin:0 38px;animation:srAuraSway 4.4s ease-in-out infinite alternate}
+ .another-aura-wing-left{transform-origin:-42px 37px;animation:srAuraWing 3.8s ease-in-out -.8s infinite alternate}
+ .another-aura-wing-right{transform-origin:42px 37px;animation:srAuraWing 4.2s ease-in-out -1.6s infinite alternate-reverse}
+ .another-aura-thread{transform-origin:0 32px;animation:srAuraSway 5s ease-in-out -1s infinite alternate}
+}
+@keyframes srAuraSway{from{transform:skewX(-3deg) scaleY(.96)}to{transform:skewX(3deg) scaleY(1.02)}}
+@keyframes srAuraWing{from{transform:rotate(-4deg) scaleY(.97)}to{transform:rotate(4deg) scaleY(1.04)}}
