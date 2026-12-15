@@ -12,7 +12,7 @@ const campaignUI = (() => {
   const skillIds=new Set(IMPACT_SKILLS.map(s=>s.id));
   const accessoryById=new Map(SR2_ACCESSORIES.map(g=>[g.id,g]));
   const emptyOutfit=()=>Object.fromEntries(SR2_ACC_SLOTS.map(([slot])=>[slot,null]));
-  let progress={coins:0,cleared:[],skills:[],accessories:[],equippedSkills:[],outfit:emptyOutfit()};
+  let progress={coins:0,cleared:[],anotherCleared:false,skills:[],accessories:[],equippedSkills:[],outfit:emptyOutfit()};
   let devLoadout=null;
   const loadout=()=>((screen==="combat"?testRun:developerEnabled)&&devLoadout)||progress;
   try {
@@ -31,7 +31,7 @@ const campaignUI = (() => {
       }
       // Legacy saves auto-equipped the skills they owned. Keep that behavior until the player changes it.
       const savedEquip=data.equippedSkills===undefined?skills:unique(data.equippedSkills);
-      progress={coins:data.coins,cleared:[...new Set(data.cleared)],skills:[...new Set(skills)],
+      progress={coins:data.coins,cleared:[...new Set(data.cleared)],anotherCleared:data.anotherCleared===true,skills:[...new Set(skills)],
         accessories,outfit,equippedSkills:unique(savedEquip.filter(id=>skillIds.has(id)&&skills.includes(id)))};
     }
   } catch { saveMessage="セーブデータを読めませんでした。このプレイの進捗は上書き保存しません。"; }
@@ -49,7 +49,7 @@ const campaignUI = (() => {
   function openShips(id,round=1,phase=""){
     pendingShipRun={id,round,phase};
     restoreDev.set(id,{round,phase});
-    $("launchShip").textContent=id===ANOTHER_STAGE?"この機体で進む ↗":"この機体で出撃 ↗";
+    $("launchShip").textContent=id===ANOTHER_STAGE?(phase?"この機体でフェーズ練習 ↗":"この機体で進む ↗"):"この機体で出撃 ↗";
     shipPicker.open(id,id===ANOTHER_STAGE?"アナザーステージ":id===1?"原点の連戦":IMPACT_TITLE,developerEnabled);
     show("ships");
     shipPicker.focus();
@@ -105,7 +105,7 @@ const campaignUI = (() => {
         card.append(start);
       }
       rail.append(card);
-      if(id===2&&anotherUnlocked)rail.append(anotherStageCard());
+      if(id===2&&canEnterAnother())rail.append(anotherStageCard());
     }
     $("stageProgress").textContent=developerEnabled?"DEV 全 "+stageCount+" 枠を表示":"解放 "+Array.from({length:stageCount},(_,i)=>i+1).filter(unlocked).length+" / "+stageCount;
     $("coinCount").textContent=String(progress.coins);
@@ -113,15 +113,32 @@ const campaignUI = (() => {
     rail.scrollLeft=prev;
     scrollButtons();
   }
+  function canEnterAnother(){return anotherUnlocked||progress.anotherCleared;}
   function anotherStageCard(){
     const card=label("article","","stage-card unlocked another-stage");
     card.dataset.stage="another";card.dataset.locked="false";card.tabIndex=-1;
     const thumb=label("div","","stage-thumb");
     const icon=label("span","✦","stage-tile");icon.setAttribute("aria-hidden","true");thumb.append(icon);
-    const status=label("button","アナザーワールドへ");status.type="button";
-    status.addEventListener("click",()=>{if(gameState==="title"&&screen==="stages"&&anotherUnlocked)openShips(ANOTHER_STAGE);});
-    card.append(label("span","ANOTHER / SECRET","eyebrow"),thumb,label("span","BOSS ONLY","eyebrow"),
-      label("h3","アナザーステージ"),label("p","道中なし。強敵とのボス戦だけに挑む、隠しステージ。キーボードのボムはこのステージだけQ。"),status);
+    const status=label("button",progress.anotherCleared?"もう一度挑戦":"アナザーワールドへ");status.type="button";
+    card.append(label("span",progress.anotherCleared?"ANOTHER / CLEAR":"ANOTHER / SECRET","eyebrow"),thumb,label("span","BOSS ONLY","eyebrow"),
+      label("h3","アナザーステージ"),label("p","道中なし。強敵とのボス戦だけに挑む、隠しステージ。キーボードのボムはこのステージだけQ。"));
+    let pick=null;
+    if(developerEnabled){
+      const wrap=label("label","開発者モード：開始フェーズ","dev-round-picker another-phase-picker");
+      pick=document.createElement("select");pick.id="anotherDevPhase";
+      for(const [key,title] of [["","会話から通しで挑戦"],...anotherFight.practiceOptions()]){
+        const option=label("option",title);option.value=key;pick.append(option);
+      }
+      const remembered=restoreDev.get(ANOTHER_STAGE)?.phase;
+      if(anotherFight.validPracticePhase(remembered))pick.value=remembered;
+      const refresh=()=>{status.textContent=pick.value?"選んだフェーズで機体選択":progress.anotherCleared?"もう一度挑戦":"アナザーワールドへ";};
+      pick.addEventListener("change",refresh);refresh();
+      wrap.append(pick);card.append(wrap);
+    }
+    status.addEventListener("click",()=>{
+      if(gameState==="title"&&screen==="stages"&&canEnterAnother())openShips(ANOTHER_STAGE,1,developerEnabled?pick?.value||"":"");
+    });
+    card.append(status);
     return card;
   }
   function anotherRetreat(){
@@ -144,6 +161,7 @@ const campaignUI = (() => {
     for(const [container,items,ownedKey] of [[ $("accessoryShop"),SR2_ACCESSORIES,"accessories"],[$("skillShop"),IMPACT_SKILLS,"skills"]]){
       container.replaceChildren();
       for(const s of items){
+        if(s.trophy)continue;
         const card=document.createElement("article");
         const cosmetic=ownedKey==="accessories";
         const marker=label("span",cosmetic?s.icon:s.icon+" / STAGE 02 SKILL",cosmetic?"ward-emblem":"eyebrow");
@@ -245,10 +263,19 @@ const campaignUI = (() => {
     if(gameState!=="title"||screen!=="ships"||!pendingShipRun)return;
     const {id,round,phase}=pendingShipRun;
     if(id===ANOTHER_STAGE){
-      if(anotherUnlocked)show("anotherIntro",true,shipPicker.current());
+      if(!canEnterAnother())return;
+      show("anotherMode");
       return;
     }
     startGame(id,round,phase,shipPicker.current());
+  });
+
+  for(const option of deck.querySelectorAll("[data-another-mode]"))option.addEventListener("click",()=>{
+    if(gameState!=="title"||screen!=="anotherMode"||pendingShipRun?.id!==ANOTHER_STAGE||!canEnterAnother())return;
+    const ship=shipPicker.current(),phase=pendingShipRun.phase,mode=option.dataset.anotherMode;
+    setAnotherMode(mode);
+    if(developerEnabled&&anotherFight.validPracticePhase(phase))startAnotherFight(ship,phase,mode);
+    else show("anotherIntro",true,ship);
   });
 
   const machineOptions=[
@@ -296,7 +323,7 @@ const campaignUI = (() => {
     if(focusKey)[...wrap.querySelectorAll("button")].find(b=>b.dataset.machineToggle===focusKey)?.focus({preventScroll:true});
   }
   function show(next,focus=true,anotherShip){
-    if(next==="anotherIntro"&&!anotherUnlocked)return;
+    if((next==="anotherIntro"||next==="anotherMode")&&!canEnterAnother())return;
     if(screen==="anotherIntro"&&next!=="anotherIntro")anotherIntro.close();
     if(next==="developer"&&!developerVisible)return;
     if(next!=="combat"&&!pages.some(p=>p.dataset.screen===next))return;
@@ -311,7 +338,10 @@ const campaignUI = (() => {
     if(next==="controls")updateControlManual();
     if(next==="stages")renderStages();
     if(next==="replays")clearReplay.openArchive(developerEnabled);
-    if(next==="anotherIntro")anotherIntro.open({retreat:anotherRetreat,back:()=>show("stages"),battle:()=>startAnotherFight(anotherShip)});
+    if(next==="anotherIntro"){
+      const mode=anotherMode;
+      anotherIntro.open({retreat:anotherRetreat,back:()=>show("anotherMode"),battle:()=>startAnotherFight(anotherShip,"",mode)});
+    }
     if(next==="shop"){
       $("shopStatus").textContent=developerEnabled?"開発者モードでは更衣室で全アイテムを試せます。コイン・所持データは変更しません。":!saveAllowed?saveMessage:"購入したアイテムは更衣室から装着できます。";
       renderShop();
@@ -338,7 +368,7 @@ const campaignUI = (() => {
     }
     if(e.key==="Escape"&&screen!=="home") {
       playMenuCue("back");
-      show((screen==="replays"||screen==="ships"||screen==="anotherIntro")?"stages":["controls","input","enemies","developer"].includes(screen)?"options":["wardAppearance","wardSkills","wardMachines"].includes(screen)?"wardrobe":"home");
+      show(screen==="anotherIntro"?"anotherMode":screen==="anotherMode"?"ships":(screen==="replays"||screen==="ships")?"stages":["controls","input","enemies","developer"].includes(screen)?"options":["wardAppearance","wardSkills","wardMachines"].includes(screen)?"wardrobe":"home");
     }
     if(e.key==="Enter"&&screen==="home"&&!e.target?.closest?.("button,a,input")){
       e.preventDefault();playMenuCue("confirm");show("stages");
@@ -414,18 +444,21 @@ const campaignUI = (() => {
     show,
     begin(stage){runStage=stage;rewarded=false;testRun=developerEnabled;show("combat");},
     shiftShip(dir){return screen==="ships"&&shipPicker.move(dir);},
-    canEnterAnother(){return anotherUnlocked;},
+    canEnterAnother,
     isDeveloperEnabled(){return developerEnabled;},
     isTestRun(){return testRun;},
     hasSkill(id){return skillIds.has(id)&&loadout().equippedSkills.includes(id);},
     cosmetics(){return loadout().outfit;},
     canAccessShopItem(cost){return Number.isSafeInteger(cost)&&cost>=0&&(developerEnabled||progress.coins>=cost);},
     clear(){
-      if(rewarded||![1,2].includes(runStage))return;
+      if(rewarded||![1,2,ANOTHER_STAGE].includes(runStage))return;
       rewarded=true;
       if(testRun)return;
-      if(!progress.cleared.includes(runStage))progress.cleared.push(runStage);
-      progress.coins=Math.min(Number.MAX_SAFE_INTEGER,progress.coins+1);
+      if(runStage===ANOTHER_STAGE){
+        progress.anotherCleared=true;
+        if(!progress.accessories.includes("wagahaiEars"))progress.accessories.push("wagahaiEars");
+      }else if(!progress.cleared.includes(runStage))progress.cleared.push(runStage);
+      progress.coins=Math.min(Number.MAX_SAFE_INTEGER,progress.coins+(runStage===ANOTHER_STAGE?ANOTHER_CLEAR_COINS:1));
       if(!saveAllowed)return;
       try{localStorage.setItem(progressKey,JSON.stringify(progress));saveMessage="クリア記録とコインを保存しました。";}
       catch{saveMessage="保存できませんでした。今回の進捗はこのタブ内のみです。";}

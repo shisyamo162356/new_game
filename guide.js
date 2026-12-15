@@ -50,7 +50,7 @@ function updateArenaGuide() {
   actionLabel.classList.toggle("bomb-mode", bombMode);
   chargesLabel.hidden = !another && !bombMode && !bombActive;
   chargesLabel.classList.toggle("is-empty",power.bombsLeft===0);
-  renderResourcePips(chargesLabel,"ボム",power.bombsLeft,another?Math.max(1,anotherBombs):bombStock());
+  renderResourcePips(chargesLabel,"ボム",power.bombsLeft,another?Math.max(1,anotherStartBombs()+anotherBombs):bombStock());
   aimCard.classList.toggle("active-guide", !!boss || rings);
   gapCard.classList.toggle("active-guide", !!boss || rings);
   stopCard.classList.toggle("active-guide", !!laser && !laser.moveToLive);

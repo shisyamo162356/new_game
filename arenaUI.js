@@ -92,8 +92,12 @@ const stageUI = (() => {
     byId("battlePause").hidden=gameState!=="play";
     byId("resultActions").hidden=gameState!=="win"&&gameState!=="gameover";
     byId("resultRetry").hidden=gameState!=="gameover";
-    byId("replaySave").hidden=gameState!=="win"||activeStage===ANOTHER_STAGE||campaignUI.isTestRun();
-    byId("replayStatus").hidden=gameState!=="win"||activeStage===ANOTHER_STAGE||campaignUI.isTestRun();
+    byId("replaySave").hidden=gameState!=="win"||campaignUI.isTestRun();
+    byId("replayStatus").hidden=gameState!=="win"||campaignUI.isTestRun();
+    const rewards=byId("anotherClearRewards");
+    rewards.hidden=gameState!=="win"||activeStage!==ANOTHER_STAGE;
+    if(!rewards.hidden)rewards.textContent=campaignUI.isTestRun()?"開発者モード：報酬・リプレイは保存されません":
+      "+"+ANOTHER_CLEAR_COINS+" COIN ／ 吾輩の猫耳（更衣室）"+(campaignUI.clearWasSaved()?"":" ／ 進捗の永続保存は未確認");
     byId("roundLabel").textContent=two(round);
     byId("battleStageNo").textContent=activeStage===ANOTHER_STAGE?"ANOTHER":"STAGE "+two(activeStage);
     byId("battleStageName").textContent=activeStage===ANOTHER_STAGE?"アナザーワールド":activeStage===2?IMPACT_TITLE:"原点の連戦";

@@ -1,7 +1,7 @@
 const LEVELS={easy:10,normal:5,hard:2};
 let difficulty="normal",healsLeft=LEVELS[difficulty];
 function shipResources(count){return shipIs("beginner")?count*2:count;}
-function fullHealStock(){return shipResources(LEVELS[difficulty]);}
+function fullHealStock(){return shipResources(LEVELS[difficulty])*(anotherRules()?.stock??1);}
 const healStock=document.getElementById("healStock");
 const difficulties=[...document.querySelectorAll("#difficulty [data-level]")];
 for(const btn of difficulties){
@@ -12,7 +12,7 @@ for(const btn of difficulties){
 }
 function syncDifficulty(){
   const training=enemies.some(e=>e.alive&&e.type==="sequenceBoss"&&e.recoveryLesson==="heal");
-  renderResourcePips(healStock,training?"右クリック：練習回復（消費なし）":"右クリック回復",healsLeft,fullHealStock(),training);
+  renderResourcePips(healStock,training?"右クリック：練習回復（消費なし）":"右クリック回復",healsLeft,fullHealStock()+anotherFight.healsEarned()+(grazeState.earned||0),training);
   healStock.classList.toggle("is-empty",!training&&healsLeft===0);
   const locked=gameState==="play"||gameState==="pause";
   for(const b of difficulties)if(b.disabled!==locked)b.disabled=locked;
@@ -22,7 +22,7 @@ function syncDifficulty(){
   }
 }
 function useFullHeal(){
-  if(gameState!=="play"||player.hp<=0||player.hp>=shipMaxHp())return false;
+  if(gameState!=="play"||anotherFight.collapsing()||player.hp<=0||player.hp>=shipMaxHp())return false;
   const lesson=enemies.find(e=>e.alive&&e.type==="sequenceBoss"&&e.recoveryLesson);
   if(lesson && lesson.recoveryLesson!=="heal")return false;
   if(!lesson&&healsLeft<=0)return false;

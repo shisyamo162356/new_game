@@ -7,7 +7,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>踏破 II | STOMP RUSH 2</title>
   <link rel="stylesheet" href="arena.css">
-  <link rel="stylesheet" href="campaign.css?v=boot-1">
+  <link rel="stylesheet" href="campaign.css?v=another-clear-1">
 </head>
 <body data-boot="pending">
 <div id="bootGate"><button id="bootStart" type="button" autofocus>ゲームを始める</button></div>
@@ -66,6 +66,15 @@
       <button type="button" data-route="replays">▶ クリアリプレイ</button>
       <p id="saveNote" class="save-note" role="status"></p>
       <div class="difficulty-line"><div id="difficulty" class="difficulty" aria-label="難易度・全回復回数"><span>全回復枠</span><button type="button" data-level="easy">イージー <b>10</b></button><button type="button" data-level="normal" aria-pressed="true">ノーマル <b>05</b></button><button type="button" data-level="hard">ハード <b>02</b></button></div></div>
+    </section>
+    <section class="deck-page another-mode" data-screen="anotherMode" hidden>
+      <div class="deck-heading"><div><span class="eyebrow">ANOTHER / DIFFICULTY</span><h2 tabindex="-1">どこまで賭ける？</h2></div><button type="button" data-route="ships">← 機体選択</button></div>
+      <div class="another-mode-grid">
+        <button type="button" data-another-mode="relaxed"><span class="eyebrow">01 / ASSIST</span><strong>未熟者の娯楽</strong><span>被弾を50％で取り消し、周囲の弾を消す。機体効果とは加算で最大75％。</span><b>ショット命中で敵の弾幕が鈍る</b></button>
+        <button type="button" data-another-mode="brave"><span class="eyebrow">02 / ADVANCED</span><strong>度胸だけは一人前</strong><span>弾幕はそのまま。通常ステージの最大HP・全回復・初期ボムが2倍。</span><b>弾幕を読むための持ち込み枠</b></button>
+        <button type="button" data-another-mode="contrary"><span class="eyebrow">03 / ORIGINAL</span><strong>異次元の逆張り</strong><span>難易度追加前の仕様。初期ボムも、追加の被弾救済もなし。</span><b>真のゲーマーは理不尽を乗り越えてこそだ</b></button>
+      </div>
+      <p class="another-graze-note">共通ルール：弾をかすめると GRAZE ＋1。100ごとに拾える全回復ストックが落ちる。</p>
     </section>
     <section class="deck-page another-intro" data-screen="anotherIntro" hidden>
       <div class="deck-heading"><div><span class="eyebrow">ANOTHER / BOSS ONLY</span><h2 tabindex="-1">アナザーワールド</h2></div></div>
@@ -241,7 +250,7 @@
       <div class="deck-heading"><div><span class="eyebrow">MANUAL / CONTROLS</span><h2 tabindex="-1">操作説明</h2></div><button data-route="options">← オプション</button></div>
       <div class="archive-grid key-manual">
         <article><kbd data-input-label="move">A / D・← / →</kbd><h3>左右に移動</h3><p>相手の攻撃を避けながら間合いを調整。</p></article>
-        <article><kbd data-input-label="jump">W / ↑ / Space</kbd><h3>2段ジャンプ</h3><p>上から落ちて踏む。盾が邪魔ならしまってから踏もう。</p></article>
+        <article><kbd data-input-label="jump">W / ↑ / Space</kbd><h3>2段ジャンプ</h3><p>短押しで小ジャンプ、長押しで高く跳ぶ。空中の2回目も高さを調整できる。盾が邪魔ならしまってから踏もう。</p></article>
         <article><kbd data-input-label="dive">S / ↓</kbd><h3>急降下</h3><p>空中から素早く降りる。STAGE 02では床への着地で衝撃波が走る。小技：ジャンプと急降下の同時押しで、低い位置からすぐ弱い衝撃波を出せる。</p></article>
         <article><kbd data-input-label="guard">E</kbd><h3>盾を出す・しまう</h3><p>回転盾を敵に当てる。相手の弾は盾で反射できる。</p></article>
         <article><kbd data-input-label="shot">左クリック / J ｜ ボム B / X</kbd><h3>ショット／ボム</h3><p>普段は左クリックでショット。耐久中は原則ボム。STAGE 02でショットも必要な耐久では、射撃とボムは別操作。</p></article>
@@ -269,7 +278,7 @@
       </div>
       <section class="current-cue battle-cue" aria-label="現在の攻略ヒント"><span class="eyebrow" id="cueTag">READY</span><strong id="cueTitle">踏む・守る・撃つ</strong><p id="cueCopy">稽古の門番で、まず3つの攻撃を試そう。</p></section>
       <div class="viewport">
-        <div class="result-actions" id="resultActions" hidden><button id="resultRetry" type="button">もう一度挑戦</button><button id="replaySave" type="button" hidden disabled>リプレイを保存</button><button id="resultStages" type="button">ステージ選択へ</button><p id="replayStatus" role="status" hidden></p></div>
+        <div class="result-actions" id="resultActions" hidden><button id="resultRetry" type="button">もう一度挑戦</button><button id="replaySave" type="button" hidden disabled>リプレイを保存</button><button id="resultStages" type="button">ステージ選択へ</button><p id="anotherClearRewards" class="another-clear-rewards" hidden></p><p id="replayStatus" role="status" hidden></p></div>
         <canvas id="stage" width="640" height="360" tabindex="0" aria-label="踏破の対戦画面"></canvas>
         <div id="pauseActions" class="pause-actions" role="group" aria-label="一時停止メニュー" hidden>
           <h2>PAUSE</h2>
@@ -280,6 +289,7 @@
           <div class="pause-buttons">
             <button id="pauseResume" type="button">つづける (P)</button>
             <button id="pauseSoundSample" type="button">♪ SEを試聴</button>
+            <button id="pauseAnotherRetry" type="button" hidden>選んだフェーズからやり直す</button>
             <button id="pauseTitle" type="button">タイトルに戻る</button>
           </div>
           <p>タイトルに戻ると、途中の対戦は終了します。</p>
@@ -290,6 +300,7 @@
         <div><span class="eyebrow">ACTION</span><strong id="primaryAction">◎ ショット</strong><span id="primaryBinding">左クリック</span></div>
         <div><span class="eyebrow">GUARD</span><div class="shield-resource"><svg aria-hidden="true" viewBox="0 0 18 20"><path d="M9 1.5 16 4v6c0 4-3.5 6.7-7 8.5-3.5-1.8-7-4.5-7-8.5V4Z"/><path class="guard-slash" d="M2 17 16 3"/></svg><strong id="shieldStatus">E：盾 ON</strong></div><span id="bombCharges" class="resource-stock" hidden><span class="pip-label"></span><span class="resource-pips" aria-hidden="true"></span></span></div>
         <div><span class="eyebrow">RECOVERY</span><span id="healStock" class="resource-stock"><span class="pip-label"></span><span class="resource-pips" aria-hidden="true"></span></span></div>
+        <div class="graze-resource"><span id="anotherModeLabel" hidden></span><strong id="grazeLabel">GRAZE 0 / 100</strong><progress id="grazeMeter" aria-label="グレイズ報酬まで" max="100" value="0"></progress></div>
       </div>
     </section>
     <aside class="tactics" aria-label="操作・攻略ガイド">
@@ -320,34 +331,36 @@
     <script src="tools.js"></script>
     <script src="stage.js"></script>
     <script src="combatStatus.js"></script>
-    <script src="player.js"></script>
-    <script src="endurance.js"></script>
+    <script src="anotherDifficulty.js"></script>
+    <script src="player.js?v=another-modes-1"></script>
+    <script src="endurance.js?v=last-polish-1"></script>
     <script src="finalBoss.js"></script>
     <script src="powerups.js"></script>
     <script src="enemy.js"></script>
-    <script src="bullet.js"></script>
+    <script src="bullet.js?v=another-modes-1"></script>
     <script src="shooter.js"></script>
     <script src="bosses.js"></script>
     <script src="effects.js"></script>
     <script src="mouse.js"></script>
-    <script src="gameAudio.js?v=another-1"></script>
-    <script src="guide.js"></script>
-    <script src="difficulty.js"></script>
-    <script src="arenaUI.js"></script>
+    <script src="gameAudio.js?v=another-clear-1"></script>
+    <script src="guide.js?v=another-modes-1"></script>
+    <script src="difficulty.js?v=another-clear-1"></script>
+    <script src="arenaUI.js?v=another-clear-1"></script>
     <script src="impactStage.js"></script>
     <script src="stage2Skills.js"></script>
     <script src="forgeBoss.js"></script>
-    <script src="wardrobe.js"></script>
+    <script src="wardrobe.js?v=another-clear-1"></script>
     <script src="replayBadgeUI.js"></script>
-    <script src="clearReplay.js"></script>
+    <script src="clearReplay.js?v=another-clear-1"></script>
     <script src="phasePractice.js"></script>
     <script src="shipSelect.js"></script>
-    <script src="anotherIntro.js"></script>
-    <script src="campaign.js"></script>
+    <script src="anotherPresentation.js"></script>
+    <script src="anotherIntro.js?v=another-clear-1"></script>
+    <script src="campaign.js?v=another-clear-1"></script>
     <script src="padMenu.js"></script>
-    <script src="controls.js"></script>
-    <script src="ships.js"></script>
-    <script src="shipProgress.js"></script>
+    <script src="controls.js?v=last-polish-1"></script>
+    <script src="ships.js?v=another-modes-1"></script>
+    <script src="shipProgress.js?v=another-clear-1"></script>
     <script src="anotherSpellTail.js"></script>
     <script src="anotherPawNormal.js"></script>
     <script src="anotherLeafSpell.js"></script>
@@ -355,8 +368,11 @@
     <script src="anotherBellySpell.js"></script>
 <script src="anotherLateSpells.js"></script>
 <script src="anotherMirrorSpell.js"></script>
-    <script src="anotherFight.js"></script>
-    <script src="main.js"></script>
+    <script src="anotherSpaceSpells.js"></script>
+    <script src="anotherOddEyes.js"></script>
+    <script src="anotherFinalSpell.js?v=another-clear-1"></script>
+    <script src="anotherFight.js?v=another-clear-1"></script>
+    <script src="main.js?v=another-clear-1"></script>
     <script src="boot.js"></script>
 </body>
 </html>

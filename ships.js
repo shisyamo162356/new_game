@@ -14,7 +14,7 @@ function shipOptionCount(){return 2+Number(shipMilestone("lv5"))+Number(shipMile
 function shipDamage(amount){return shipIs("beginner")?amount*(shipMilestone("lv5")?.50:.25):amount;}
 function shipEndurance(seconds){return shipIs("beginner")?seconds*1.5:seconds;}
 function shipRequirement(count){return Math.ceil(shipEndurance(count));}
-function shipMaxHp(){return (shipIs("beginner")?MAX_HP*2:MAX_HP)+(typeof shipProgress!=="undefined"?shipProgress.hpBonus():0);}
+function shipMaxHp(){return ((shipIs("beginner")?MAX_HP*2:MAX_HP)+(typeof shipProgress!=="undefined"?shipProgress.hpBonus():0))*(anotherRules()?.hp??1);}
 function resetShip(){Object.assign(shipState,{age:0,parry:0,cooldown:0,pips:0,pulse:0,kind:"",held:false,serial:0,cutin:null,ripples:[],invuln:0,chain:0});}
 function shipParryLesson(e){return e?.type==="sequenceBoss"&&shipIs("parry")&&!e.recoveryLesson&&bossStep(e)?.attack==="bullet";}
 function shipMark(kind){shipState.kind=kind;shipState.pulse=.55;}
@@ -128,7 +128,7 @@ function shipParryDash(owner, x, y, sourceX=x){
   const min=player.w/2+7, max=WORLD.width-min;
   if(e&&(nx<min||nx>max))ny=Math.min(y,e.y-player.h/2-15);
   nx=Math.max(min,Math.min(max,nx));
-  ny=Math.max(player.h/2+7,Math.min(floor.y-player.h/2,ny));
+  ny=Math.max(player.h/2+7,Math.min((anotherFight.inSpace()?WORLD.height:floor.y)-player.h/2,ny));
   player.x=nx-player.w/2;player.y=ny-player.h/2;
   player.vx=0;player.vy=0;player.isGrounded=player.y+player.h>=floor.y-.01;
   if(player.isGrounded)player.jumpsLeft=MAX_JUMPS;
@@ -309,7 +309,9 @@ function shipIncoming(b=null){
     shipParryDash(target,x,y,b?b.x+b.w/2:x);
     return true;
   }
-  if(shipIs("beginner")&&Math.random()<(shipMilestone("lv10")?.50:SHIP_BEGINNER_GUARD)){
+  const passive=shipIs("beginner")?(shipMilestone("lv10")?.50:SHIP_BEGINNER_GUARD):0;
+  const guard=Math.min(.75,passive+(anotherRules()?.guard??0));
+  if(guard>0&&!shipParryInvulnerable()&&Math.random()<guard){
     if(b)b.alive=false;
     player.hitTimer=.34;shipLocalClear(x,y,106);shipMark("guard");
     playSfx("reflect");createReflectEffect(x,y,true);return true;

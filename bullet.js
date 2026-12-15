@@ -20,6 +20,7 @@ let bullets = [];
 let shotCooldown = 0;
 
 function firePlayerShot() {
+  if(anotherFight.spaceLifting())return false;
   const move=findFinalBoss()?.move;
   if(impactBuried())return false;
   if (gameState !== "play" || (inBombPhase() && !forgeWallShotMode() && !forgeLastBombMode()) || move==="warning" || move?.startsWith("finish") || player.hp <= 0 ||
@@ -178,7 +179,11 @@ function collideBullet(b) {
     if(b.forgeKey||player.hp<=0)return false;
     const body=b.forgeOfuda||b.danmaku?endurancePlayerHitbox():player;
     if(b.anotherNearMiss&&aabb(b,endurancePlayerHitbox(20)))return shipParryCatch(b,body)&&b.alive&&b.owner==="player";
-    if(!aabb(b,body))return shipParryCatch(b,body)&&b.alive&&b.owner==="player";
+    if(!aabb(b,body)){
+      if(shipParryCatch(b,body))return b.alive&&b.owner==="player";
+      observeGraze(b,body);return false;
+    }
+    b.nearGraze=false;
     if(shipIncoming(b))return b.alive&&b.owner==="player";
     b.alive = false;
     if (b.type === "petrify") applyPetrify(player);
@@ -252,7 +257,7 @@ function updateBullets(dt,realDt=dt) {
     if(b.forgeReturn){updateForgeReturn(b,dt);if(!b.alive)continue;}
     if(b.tailMotion&&b.owner==="enemy"){
       const m=b.tailMotion;m.age+=dt;
-      if(m.age>=4.3){b.alive=false;continue;}
+      if(m.age>=(b.anotherFinalMirror?6:4.3)){b.alive=false;continue;}
       // The tails unfurl then detach into flight, rather than orbiting indefinitely.
       const release=Math.max(0,Math.min(1,(1.95-m.age)/.62));
       const a=(m.curl+m.swing*Math.sin(m.age*m.freq+m.offset))*release*dt,c=Math.cos(a),s=Math.sin(a),vx=b.vx;
@@ -264,9 +269,9 @@ function updateBullets(dt,realDt=dt) {
       b.vx=drift+Math.sin(m.age*m.freq+m.phase)*m.swing;
     }
     const speed = Math.hypot(b.vx, b.vy);
-    const edge=b.forgeWideEntry?187:b.forgeDot?96:BULLET_EDGE_MARGIN;
+    const edge=b.pageGlyph?ANOTHER_PAGE_EDGE:b.forgeWideEntry?187:b.forgeDot?96:BULLET_EDGE_MARGIN;
     if(speed===0){
-      if(b.anotherAttack==="latePawGrain"||b.anotherAttack==="latePawMark")collideBullet(b);
+      if(b.pageBookmark||b.anotherAttack==="latePawGrain"||b.anotherAttack==="latePawMark")collideBullet(b);
       continue;
     }
     if (b.isBouncing) {
@@ -290,7 +295,7 @@ function updateBullets(dt,realDt=dt) {
       const fromX=b.x,fromY=b.y;
       b.x += b.vx * elapsed;
       b.y += b.vy * elapsed;
-      if(b.anotherMirror&&!b.mirrorFlipped)anotherFight.crossMirror(b,fromX,fromY);
+      if(b.anotherFinalMirror||(b.anotherMirror&&!b.mirrorFlipped))anotherFight.crossMirror(b,fromX,fromY);
       if(b.anotherNearMiss&&b.owner==="enemy"){
         // Skim a live 20x20 square around the player, not a saved aim coordinate.
         const x=player.x+player.w/2,y=player.y+player.h/2;
@@ -315,7 +320,7 @@ function updateBullets(dt,realDt=dt) {
       } else if (b.tailMotion&&anotherFight.returnTail(b)) {
         break;
       } else if (b.x + b.w < -edge || b.x > WORLD.width + edge ||
-                 b.y + b.h < -(b.forgeWideEntry?38:BULLET_EDGE_MARGIN) || b.y > WORLD.height + BULLET_EDGE_MARGIN) {
+                 b.y + b.h < -(b.pageGlyph?ANOTHER_PAGE_EDGE:b.forgeWideEntry?38:BULLET_EDGE_MARGIN) || b.y > WORLD.height + (b.pageGlyph?ANOTHER_PAGE_EDGE:BULLET_EDGE_MARGIN)) {
         b.alive = false;
       }
       if (b.alive && collideBullet(b)) break;
@@ -404,6 +409,11 @@ function drawBullets() {
       for(const [dx,dy,r] of [[0,1.35,3.15],[-3.5,-1.05,1.25],[-1.35,-3.3,1.25],[1.35,-3.3,1.25],[3.5,-1.05,1.25]]){
         ctx.beginPath();ctx.arc(x+dx*s,y+dy*s,r*s,0,2*Math.PI);ctx.fill();
       }
+    }else if(b.pageGlyph&&b.owner==="enemy"){
+      ctx.fillStyle=b.forgeTint;
+      ctx.textAlign="center";ctx.textBaseline="middle";ctx.font="700 "+b.pageFont+"px system-ui";
+      ctx.strokeStyle="#151229";ctx.lineWidth=1.8;ctx.lineJoin="round";ctx.strokeText(b.pageGlyph,x,y+.2);
+      ctx.fillText(b.pageGlyph,x,y+.2);
     }else if(b.forgeDot){
       ctx.fillStyle=b.forgeTint||(b.danmaku==="aim"?"#ff8db6":"#81edff");
       ctx.beginPath();ctx.arc(x,y,b.w*.58,0,Math.PI*2);ctx.fill();

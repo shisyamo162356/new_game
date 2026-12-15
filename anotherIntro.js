@@ -13,17 +13,25 @@ const anotherIntro=(()=>{
     "悪いが選択肢に無い回答は敵対と捉えるぞ",
     "部外者の断りは効力を成さない。これもまた理"
   ];
-  let step=0, phase="closed",timer=0,handlers=null;
+  let step=0, phase="closed",timer=0,handlers=null,typing=null,typingTimer=0;
   const focus=el=>el.focus({preventScroll:true});
   function showLine(){
     const lines=phase==="challenge"?challenge:greeting;
-    line.textContent=lines[step];
+    clearInterval(typingTimer);
+    line.textContent="";
     speaker.textContent="？？？";
     const deciding=phase==="greeting"&&step===lines.length-1;
-    next.hidden=deciding;choices.hidden=!deciding;
-    focus(deciding?retreat:next);
+    next.hidden=false;choices.hidden=true;focus(next);
+    typing=anotherTypewriter(lines[step],(text,done)=>{
+      line.textContent=text;
+      if(!done)return;
+      clearInterval(typingTimer);
+      if(deciding){next.hidden=true;choices.hidden=false;focus(retreat);}
+    });
+    let last=performance.now();
+    typingTimer=setInterval(()=>{const now=performance.now();typing?.tick(Math.min(.08,(now-last)/1000));last=now;},16);
   }
-  function close(){clearTimeout(timer);phase="closed";handlers=null;setAnotherBattleMusic(false); }
+  function close(){clearTimeout(timer);clearInterval(typingTimer);typing=null;phase="closed";handlers=null;setAnotherBattleMusic(false); }
   function open(actions){
     close();handlers=actions;step=0;phase="entry";
     scene.dataset.beat="entry";speaker.textContent="SIGNAL / 接近中";line.textContent="……";
@@ -37,6 +45,7 @@ const anotherIntro=(()=>{
   }
   next.addEventListener("click",()=>{
     if(!["greeting","challenge"].includes(phase)||next.hidden)return;
+    if(typing?.reveal())return;
     step++;
     if(phase==="challenge"&&step===challenge.length){
       phase="standby";scene.dataset.beat="battle";banner.hidden=false;next.hidden=true;

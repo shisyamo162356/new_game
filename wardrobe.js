@@ -1,6 +1,7 @@
 
 const SR2_ACC_SLOTS=[["head","頭"],["face","顔"],["back","背中"]];
 const SR2_ACCESSORIES=[
+  {id:"wagahaiEars",slot:"head",name:"吾輩の猫耳",icon:"▲▲",color:"#ffa5cb",trophy:true,desc:"アナザー突破の証。赤紫の猫耳。見た目のみ。"},
   {id:"rushRibbon",slot:"head",name:"ラッシュ鉢巻",icon:"▰",color:"#ff837d",cost:1,desc:"赤い鉢巻。結び目が後ろになびく。"},
   {id:"brassCrown",slot:"head",name:"スクエア王冠",icon:"♛",color:"#ffce77",cost:2,desc:"四角い山が並ぶ、真鍮色の王冠。"},
   {id:"neonVisor",slot:"face",name:"ネオンバイザー",icon:"◈",color:"#bb8eff",cost:1,desc:"紫のバイザーに水色の光が走る。"},
@@ -32,6 +33,13 @@ function drawSr2Accessories(c,x,y,w,h,facing,loadout,behind=false){
       poly("#87603d",[[3,1],[1,-11],[7,-11],[7,-7],[12,-7],[12,-14],[19,-14],[19,-7],[24,-7],[24,-11],[31,-11],[29,1]]);
       poly("#ffe393",[[4,-2],[3,-10],[6,-10],[6,-6],[13,-6],[13,-13],[18,-13],[18,-6],[25,-6],[25,-10],[29,-10],[28,-2]]);
       box("#be7443",4,-3,24,3);box("#fff0c0",14,-10,3,3);
+    }
+    if(loadout.head==="wagahaiEars"){
+      for(const dx of [3,19]){
+        poly("#422447",[[dx-2,2],[dx-1,-15],[dx+4,-16],[dx+13,-3],[dx+12,3]]);
+        poly("#dd668f",[[dx,1],[dx,-13],[dx+3,-13],[dx+10,-2],[dx+10,1]]);
+        poly("#ffc5d6",[[dx+2,0],[dx+2,-9],[dx+8,-1]]);
+      }
     }
     if(loadout.face==="neonVisor"){
       box("#201736",3,7,29,9);box("#8a63cc",5,8,25,6);

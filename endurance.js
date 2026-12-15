@@ -28,7 +28,7 @@ function enduranceBoss() {
   return enemies.find(e => e.alive && e.type === "enduranceBoss");
 }
 
-function endurancePlayerHitbox(size = forgeTightPlayerHitbox() ? FORGE_TIGHT_HIT_SIZE : ENDURANCE_HIT_SIZE) {
+function endurancePlayerHitbox(size = anotherFight.inLast() ? 7 : forgeTightPlayerHitbox() ? FORGE_TIGHT_HIT_SIZE : ENDURANCE_HIT_SIZE) {
   return { x: player.x + (player.w - size) / 2, y: player.y + (player.h - size) / 2, w: size, h: size };
 }
 

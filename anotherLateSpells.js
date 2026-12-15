@@ -14,10 +14,11 @@ function makeAnotherLatePaws(width,floorY){
   function landing(x,heavy){
     wave={x,r:0,max:heavy?420:310};return true;
   }
-  function emitRing(boss,emit,n){
+  function emitRing(boss,emit,n,lane,fast){
     // Ref 23: the whole ring travels, while its individual paw bullets spread radially.
-    const angle=[.82,2.24,1.47,2.65,.47,1.90][n%6]+(Math.random()-.5)*.23;
-    const dx=Math.cos(angle),dy=Math.sin(angle),speed=128+(n%3)*14;
+    const base=lane===0?[.68,.33,1.15][n%3]:[2.48,2.87,1.98][n%3];
+    const angle=base+(Math.random()-.5)*.25;
+    const dx=Math.cos(angle),dy=Math.sin(angle),speed=(fast?164:95)+Math.random()*(fast?64:41);
     const cx=boss.x+dx*39,cy=boss.y+dy*39,radius=19+(n%3)*3;
     const colors=["#ffa6c5","#c3acff","#ffd38c"],tint=colors[n%3];
     for(let k=0;k<12;k++){
@@ -25,23 +26,24 @@ function makeAnotherLatePaws(width,floorY){
       const gold=n%5===2&&k%3===0;
       const b=emit(cx+ux*radius,cy+uy*radius,dx*speed+ux*25,dy*speed+uy*25,
         gold?14:9,gold?"#ffc66c":tint,"latePawMark");
-      b.anotherPawInk=true;b.anotherPawLayer=23;
+      b.anotherPawInk=true;b.anotherPawLayer=23;b.anotherPawGroup=n*2+lane;
     }
   }
   function emitSilhouette(boss,emit,n){
     // Ref 24: multiple small round bullets hold a single traveling paw silhouette.
-    const candidates=[[.39,1.92],[.91,2.64],[.61,2.17],[1.30,2.83],[.23,2.44]];
+    const candidates=[[.39,1.25,2.17],[.91,1.66,2.64],[.61,1.39,2.30],[.42,1.78,2.83],[.23,1.53,2.44]];
+    const speedOffset=Math.floor(Math.random()*3);
     for(const [lane,base] of candidates[n%5].entries()){
       const angle=base+(Math.random()-.5)*.24,c=Math.cos(angle),s=Math.sin(angle);
       const scale=1.08+Math.random()*.22, tilt=(angle-Math.PI/2)*.35+(Math.random()-.5)*.18;
       const tx=Math.cos(tilt),ty=Math.sin(tilt);
       const cx=boss.x+c*(37+lane*9),cy=boss.y+s*(37+lane*9);
-      const speed=142+Math.random()*37,vx=speed*c,vy=speed*s;
-      const fixed=(n*2+lane)%3===2,tint=fixed?"#c5b1ff":lane===0?"#ff9cbc":"#ffc785";
+      const speed=[103,150,203][(lane+speedOffset)%3]+Math.random()*37,vx=speed*c,vy=speed*s;
+      const fixed=(n+lane)%3===2,tint=fixed?"#c5b1ff":lane===0?"#ff9cbc":"#ffc785";
       const g={parts:[],suspend:0,cx,cy,vx,vy,fixed};
       for(const [dx,dy] of points){
         const b=emit(cx+scale*(dx*tx-dy*ty),cy+scale*(dx*ty+dy*tx),vx,vy,3.8,tint,"latePawGrain");
-        b.anotherPawLayer=24;g.parts.push(b);
+        b.anotherPawLayer=24;b.anotherPawGroup=n*3+lane;g.parts.push(b);
       }
       groups.push(g);
     }
@@ -54,7 +56,10 @@ function makeAnotherLatePaws(width,floorY){
       if(clock.next>1e-8)return;
       launch(boss,emit,clock.serial++);clock.next+=clock.period;play(sfx,{volume:.52});
     };
-    fire(knobs.ring,emitRing,"anotherOrb");
+    fire(knobs.ring,(boss,emit,n)=>{
+      const flip=Math.random()<.5;
+      emitRing(boss,emit,n,0,flip);emitRing(boss,emit,n,1,!flip);
+    },"anotherOrb");
     fire(knobs.grain,emitSilhouette,"anotherSpin");
     if(wave)wave.r=Math.min(wave.max,wave.r+560*dt);
     for(const g of groups){

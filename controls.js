@@ -31,7 +31,7 @@ const controls=(()=>{
   const padName=k=>{const m=axisMatch(k);if(m){const i=Number(m[1]);return (!rawMapping&&i<4?["左スティック横","左スティック縦","右スティック横","右スティック縦"][i]:"軸 "+(i+1))+" "+(m[2]==="+"?(i===0||i===2?"→":i===1||i===3?"↓":"＋"):(i===0||i===2?"←":i===1||i===3?"↑":"−"));}return rawMapping?"ボタン "+(k+1):padButtonName(k);};
   const keyLabel=a=>a==="focus"&&options.keys[a].join()==="ShiftLeft,ShiftRight"?"Shift":(options.keys[a]||[]).map(keyName).join(" / ");
   let keyboard=new Set(), padHeld=new Set(), active=new Set();
-  let focusLatched=false, padIndex=null, padId="", previous=new Set(), resting=[], rawMapping=false, axis=0, heading=null, padBlocked=false;
+  let focusLatched=false, padIndex=null, padId="", previous=new Set(), resting=[], rawMapping=false, axis=0, verticalAxis=0, padVertical=0, heading=null, padBlocked=false;
   let capture=null, device="keyboard", lastStatus="", revision=0;
   function cancelCapture(){capture=null;say("キャンセルしました。");render();}
   const status=document.getElementById("inputStatus"), rows=document.getElementById("inputBindings");
@@ -63,7 +63,8 @@ const controls=(()=>{
     if(restore)rows.querySelector("[data-bind='"+restore+"'][data-device='"+kind+"']")?.focus({preventScroll:true});
   }
   function clear(resetFocus=false){
-    keyboard.clear();padHeld.clear();active.clear();axis=0;heading=null;padBlocked=true;
+    releaseJumpPlayer();
+    keyboard.clear();padHeld.clear();active.clear();axis=0;verticalAxis=0;padVertical=0;heading=null;padBlocked=true;
     if(resetFocus)focusLatched=false;
     impactPerks.hold=null;
   }
@@ -72,6 +73,10 @@ const controls=(()=>{
     if(a==="primary"&&gameState==="gameover"){startGame(activeStage,retryRound,retryPhase);return;}
     if(a==="primary"&&gameState==="win"){returnToStageScreen();return;}
     if(gameState!=="play")return;
+    if(anotherFight.dialogueActive()){
+      if(a==="primary"||a==="jump")anotherFight.advanceDialogue();
+      return;
+    }
     if(a==="jump")jumpPlayer();
     else if(a==="focus"&&options.mode==="toggle")focusLatched=!focusLatched;
     else if(a==="guard"){if(!shipIs("shooter")&&!impactPressGuard())togglePlayerGuard();}
@@ -84,7 +89,8 @@ const controls=(()=>{
     const next=new Set(padHeld);
     for(const [a] of CONTROL_ACTIONS)if(!(a==="bomb"&&activeStage===ANOTHER_STAGE)&&options.keys[a].some(k=>keyboard.has(k)))next.add(a);
     const old=active;active=next;
-    if(old.has("guard")&&!next.has("guard"))impactReleaseGuard(togglePlayerGuard);
+    if(old.has("jump")&&!next.has("jump"))releaseJumpPlayer();
+    if(old.has("guard")&&!next.has("guard")&&!anotherFight.dialogueActive())impactReleaseGuard(togglePlayerGuard);
     for(const a of next)if(!old.has(a)&&next===active)pressed(a);
   }
   function commit(code){
@@ -134,6 +140,9 @@ const controls=(()=>{
       e.preventDefault();pressed("pause");return;
     }
     if(isForm(e))return;
+    if(e.code==="Enter"&&gameState==="play"&&anotherFight.dialogueActive()){
+      e.preventDefault();anotherFight.advanceDialogue();return;
+    }
     if(e.code==="Enter"&&(gameState==="gameover"||gameState==="win")){
       e.preventDefault();pressed("primary");return;
     }
@@ -149,7 +158,7 @@ const controls=(()=>{
     const nextStatus=pad?("接続中："+pad.id+" ｜ "+pad.buttons.length+" ボタン・"+pad.axes.length+" 軸"+(raw?"（汎用配列）":"")):"未接続。USB / Bluetooth接続後、パッドのボタンを押してください。";
     if(nextStatus!==lastStatus){padStatus.textContent=nextStatus;padInput.textContent="";lastStatus=nextStatus;}
     if(!pad){
-      if(padIndex!==null){padIndex=null;padId="";previous.clear();padHeld.clear();axis=0;heading=null;device="keyboard";rawMapping=false;padMenu.reset();active.delete("guard");impactPerks.hold=null;synchronize();if(capture)delete capture.cancelHold;padBlocked=false;render();}
+      if(padIndex!==null){padIndex=null;padId="";previous.clear();padHeld.clear();axis=0;verticalAxis=0;padVertical=0;heading=null;device="keyboard";rawMapping=false;padMenu.reset();active.delete("guard");impactPerks.hold=null;synchronize();if(capture)delete capture.cancelHold;padBlocked=false;render();}
       return;
     }
     const changed=padIndex!==pad.index||padId!==pad.id||rawMapping!==raw;
@@ -158,7 +167,7 @@ const controls=(()=>{
       padIndex=pad.index;padId=pad.id;rawMapping=raw;previous=new Set();
       // Standard stick axes are centered; extra axes can idle at either endpoint.
       resting=axes.map((v,i)=>((raw&&i>=2)||i>=4)&&Math.abs(v)>.78?v:0);
-      padHeld.clear();axis=0;heading=null;active.delete("guard");impactPerks.hold=null;
+      padHeld.clear();axis=0;verticalAxis=0;padVertical=0;heading=null;active.delete("guard");impactPerks.hold=null;
       padMenu.reset();if(capture)delete capture.cancelHold;render();
     }
     const now=new Set();
@@ -219,6 +228,10 @@ const controls=(()=>{
     if(Math.hypot(rx,ry)>.25){heading=Math.atan2(ry,rx);device="gamepad";}
     if(move||edge.size)device="gamepad";
     axis=move;
+    verticalAxis=Math.abs(ly)>.23?Math.sign(ly)*(Math.abs(ly)-.23)/.77:0;
+    const bound=Object.values(options.pad);
+    padVertical=raw?0:Number(now.has(13)&&!bound.includes(13))-Number(now.has(12)&&!bound.includes(12));
+    if(verticalAxis&&typeof anotherFight!=="undefined"&&anotherFight.inSpace())device="gamepad";
     padHeld=new Set(CONTROL_ACTIONS.filter(([a])=>now.has(options.pad[a])).map(([a])=>a));
     synchronize();
   }
@@ -227,6 +240,7 @@ const controls=(()=>{
     inputDevice:()=>device, isToggle:()=>options.mode==="toggle",
     down:a=>active.has(a),
     moving:()=>Math.max(-1,Math.min(1,((active.has("right")?1:0)-(active.has("left")?1:0))||axis)),
+    flyingY:()=>((active.has("dive")||padVertical>0)?1:0)-((active.has("jump")||padVertical<0)?1:0)||verticalAxis,
     focused:()=>options.mode==="toggle"?focusLatched:active.has("focus"),
     keyboardAim:()=>{device="keyboard";},
     aim:()=>device==="gamepad"?(heading??(player.facing<0?Math.PI:0)):null

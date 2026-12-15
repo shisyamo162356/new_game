@@ -264,6 +264,8 @@ body[data-pad-ui="active"] :is(.stage-rail,.ship-rail){scroll-padding-inline:8px
 .another-stage .stage-thumb{background:radial-gradient(ellipse at 50% 48%,#8c256950,#292349 62%,#131b2e);}
 .another-stage .stage-tile{color:#ffd1ff;text-shadow:0 0 12px #e884ff;}
 .another-stage .eyebrow{color:#efadff;}
+.another-phase-picker{width:100%;color:#e6bbfa}
+.another-phase-picker select{border-color:#9166aa}
 .another-stage:focus{outline:2px solid #f4baff;outline-offset:-3px;}
 
 /* Another: out-of-battle cutscene. The sprites share the combat cube silhouette. */
@@ -311,3 +313,30 @@ body[data-pad-ui="active"] :is(.stage-rail,.ship-rail){scroll-padding-inline:8px
 }
 @keyframes srAuraSway{from{transform:skewX(-3deg) scaleY(.96)}to{transform:skewX(3deg) scaleY(1.02)}}
 @keyframes srAuraWing{from{transform:rotate(-4deg) scaleY(.97)}to{transform:rotate(4deg) scaleY(1.04)}}
+
+.another-mode-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:20px}
+.another-mode-grid button{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:16px;text-align:left;min-height:178px;border-top:3px solid var(--mode);background:linear-gradient(150deg,#252341,#111523 72%);--mode:#93ead0}
+.another-mode-grid button:nth-child(2){--mode:#ffcf89}
+.another-mode-grid button:nth-child(3){--mode:#ff9da9}
+.another-mode-grid strong{font-size:clamp(1rem,1.7vw,1.35rem);color:var(--mode)}
+.another-mode-grid b{margin-top:auto;font-size:.77rem}
+.another-mode-grid button:hover,.another-mode-grid button:focus-visible{outline:2px solid var(--mode);outline-offset:2px}
+.another-graze-note{font-size:.87rem;color:#b6efd8}
+#combatDeck .quick:has(.graze-resource){grid-template-columns:.9fr 1.23fr 1.15fr .87fr}
+.graze-resource{display:grid;gap:3px;align-content:center;color:#96f5d2;font-size:.73rem}
+.graze-resource progress{width:100%;min-width:49px;height:5px;accent-color:#82eed4}
+#anotherModeLabel{color:#dcc3ef}
+@media(max-width:640px){.another-mode-grid{grid-template-columns:1fr}.another-mode-grid button{min-height:0;padding:11px 14px;gap:5px}}
+
+.another-stage .stage-tile{position:relative;will-change:transform;animation:another-tile-glitch 3.8s infinite}
+.another-stage .stage-tile::before,.another-stage .stage-tile::after{content:"✦";position:absolute;inset:0;pointer-events:none}
+.another-stage .stage-tile::before{color:#76eeff;clip-path:inset(24% 0 55%);transform:translateX(-2px)}
+.another-stage .stage-tile::after{color:#ff82c8;clip-path:inset(59% 0 22%);transform:translateX(2px)}
+.another-stage .stage-thumb{position:relative;overflow:hidden}
+.another-stage .stage-thumb::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,transparent 0 5px,#c69bea19 5px 6px)}
+@keyframes another-tile-glitch{0%,30%,38%,70%,79%,100%{transform:translate(0)}32%,74%{transform:translate(-2px,1px)}34%,77%{transform:translate(2px,-1px)}36%{transform:translate(-1px,-1px)}}
+@media(prefers-reduced-motion:reduce){.another-stage .stage-tile{animation:none}}
+.another-clear-rewards{font-size:.78rem;color:#ffcfed;text-align:center;width:100%}
+.another-difficulty-badge{display:table;margin:.3rem 0 0;color:#ffcfef;border:1px solid #bd83d2;background:#312142;padding:2px 8px;border-radius:4px}
+.another-difficulty-badge[data-mode="relaxed"]{color:#a2ffe3;border-color:#73bbab}
+.another-difficulty-badge[data-mode="brave"]{color:#ffe5ab;border-color:#d5a364}

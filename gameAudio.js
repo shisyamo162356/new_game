@@ -79,6 +79,12 @@ function gameReplayAudioTrack(){
 }
 const lastSfx = {};
 const sfx = {
+  anotherLetter:    ["square",610,475,.033,.035,.023],
+  anotherLetterHigh:["triangle",880,680,.037,.045,.023],
+  anotherCollapse: ["sawtooth",232,46,1.10,.17,.40],
+  anotherClear:    ["sine",466,1397,.68,.22,.30],
+  playerHit:    ["triangle",320,82,.19,.22,.10],
+  graze:        ["sine",1870,2480,.055,.071,.070],
   shot:         ["triangle", 480, 290, .055, .05, .060],
   wave:         ["square",  590, 270, .09, .125, .100],
   frenzy:       ["square",  890, 410, .095, .150, .100],
@@ -100,7 +106,18 @@ const sfx = {
   anotherSpin:  ["triangle",1140,1650,.06,.12,.067],
   anotherOrb:   ["sine",205,66,.24,.27,.16],
   pawBell:      ["sine",1397,1388,.40,.23,.16],
-  pawBellOvertone:["sine",3470,3410,.145,.10,.16]
+  pawBellOvertone:["sine",3470,3410,.145,.10,.16],
+  anotherBellShangLow:["sine",1630,1535,.17,.113,.073],
+  anotherBellShangHigh:["triangle",2670,2440,.12,.052,.073],
+  anotherRedShot:["triangle",486,294,.075,.128,.087],
+  anotherGoldShot:["sine",1410,842,.083,.133,.087],
+  anotherGapPulse:["triangle",1190,860,.048,.088,.071],
+  anotherTailShot:["triangle",805,355,.105,.105,.121],
+  anotherPaperShot:["triangle",1880,710,.067,.085,.090],
+  anotherLeafShot:["sine",526,323,.095,.085,.095],
+  anotherLightShot:["sine",1695,1480,.092,.095,.104],
+  anotherGlyphShot:["triangle",1130,490,.095,.111,.13],
+  anotherPawPunch:["triangle",202,88,.13,.132,.13]
 };
 
 const titleAudioStatus=document.getElementById("titleAudioStatus");
@@ -164,9 +181,13 @@ function playSfx(name, level=0) {
   const preset=Object.hasOwn(sfx,name)?sfx[name]:null;
   if(!preset)return; // A missing effect must not stop the animation loop.
   const [wave, start, end, duration, baseVolume, gap] = preset;
-  const t = soundContext.currentTime;
-  if (t - (lastSfx[name] ?? -Infinity) < gap) return;
-  lastSfx[name] = t;
+  const now=soundContext.currentTime;
+  if (now - (lastSfx[name] ?? -Infinity) < gap) return;
+  lastSfx[name] = now;
+  const options=typeof level==="object"?level:null;
+  const t=now+Math.max(0,Math.min(.16,options?.delay??0));
+  const scalar=Math.max(.01,Math.min(1.5,options?.volume??1));
+  level=options?0:level;
   const osc = soundContext.createOscillator();
   const gain = soundContext.createGain();
   osc.type = wave;
@@ -174,7 +195,7 @@ function playSfx(name, level=0) {
   osc.frequency.setValueAtTime(start*pitch,t);
   osc.frequency.exponentialRampToValueAtTime(end*pitch,t+duration);
   gain.gain.setValueAtTime(.001,t);
-  gain.gain.linearRampToValueAtTime(baseVolume*(name==="finishCharge" ? .7+level*.55 : 1),t+.007);
+  gain.gain.linearRampToValueAtTime(baseVolume*scalar*(name==="finishCharge" ? .7+level*.55 : 1),t+.007);
   gain.gain.exponentialRampToValueAtTime(.001,t+duration);
   osc.connect(gain);
   initSfxBus();

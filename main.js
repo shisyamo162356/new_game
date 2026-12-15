@@ -11,6 +11,7 @@ function triggerStompShake() {
   if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) stompShake = STOMP_SHAKE_TIME;
 }
 function usePrimaryAction(bombKey=false) {
+  if(anotherFight.spaceLifting()||anotherFight.dialogueActive()||anotherFight.collapsing())return false;
   if(bombKey&&activeStage===ANOTHER_STAGE)return useShieldBomb();
   if(!bombKey&&shipIs("parry"))return shipParryAction();
   if(forgeWallShotMode()||forgeLastBombMode())return bombKey?useShieldBomb():firePlayerShot();
@@ -114,6 +115,7 @@ function resetGame(startRound=1) {
   resetEnemies(startRound);
   resetBullets();
   resetEffects();
+  resetGraze();
   resetPowerups();
   controls.clear(true);
 
@@ -125,7 +127,7 @@ function resetGame(startRound=1) {
 let replayRunBadges=null;
 function loseReplayBadge(key){if((gameState==="play"||gameState==="win")&&replayRunBadges)replayRunBadges[key]=false;}
 function startGame(stageId=activeStage,startRound=1,phase="",ship=selectedShip) {
-  if(stageId===ANOTHER_STAGE)return startAnotherFight(ship);
+  if(stageId===ANOTHER_STAGE)return startAnotherFight(ship,phase);
   if(![1,2].includes(stageId))return;
   selectedShip=SHIP_IDS.includes(ship)?ship:"standard";
   activeStage=stageId;
@@ -142,15 +144,19 @@ function startGame(stageId=activeStage,startRound=1,phase="",ship=selectedShip) 
   clearReplay.begin(activeStage,difficulty,test);
 }
 
-function startAnotherFight(ship=selectedShip){
+function startAnotherFight(ship=selectedShip,phase="",mode=anotherMode){
   if(!campaignUI.canEnterAnother())return false;
   selectedShip=SHIP_IDS.includes(ship)?ship:"standard";
-  activeStage=ANOTHER_STAGE;retryRound=1;retryPhase="";replayRunBadges=null;
-  shipProgress.begin(selectedShip,activeStage,campaignUI.isDeveloperEnabled());
-  resetGame(1);enemies=[];power.bombsLeft=0;
-  player.x=(WORLD.width-player.w)/2;player.y=floor.y-player.h;player.isGrounded=true;updateShield(0);
-  anotherFight.reset(campaignUI.isDeveloperEnabled());
-  clearReplay.leave();gameState="play";campaignUI.begin(activeStage);syncGameAudio();
+  const dev=campaignUI.isDeveloperEnabled();
+  setAnotherMode(mode);
+  activeStage=ANOTHER_STAGE;retryRound=1;retryPhase=dev&&anotherFight.validPracticePhase(phase)?phase:"";replayRunBadges=null;
+  shipProgress.begin(selectedShip,activeStage,dev);
+  resetGame(1);enemies=[];power.bombsLeft=anotherStartBombs();
+  player.x=(WORLD.width-player.w)/2;player.y=floor.y-player.h;player.isGrounded=true;
+  anotherFight.reset(dev,retryPhase);updateShield(0);
+  gameState="play";campaignUI.begin(activeStage);syncGameAudio();
+  replayRunBadges=dev?null:{noHeal:true,legit:false,noDamage:true};
+  clearReplay.begin(activeStage,anotherMode,dev);
   return true;
 }
 function returnToStageScreen() {
@@ -175,12 +181,21 @@ document.addEventListener("visibilitychange",()=>{
 function toggleGamePause(){
   if(gameState==="play"){
     playMenuCue("pause");clearBattleInput();gameState="pause";pauseActions.hidden=false;
+    document.getElementById("pauseAnotherRetry").hidden=!canRetryAnotherPhase();
     document.getElementById("pauseResume").focus({preventScroll:true});
   }else if(gameState==="pause"){
     playMenuCue("confirm");clearBattleInput();gameState="play";pauseActions.hidden=true;canvas.focus({preventScroll:true});
   }
 }
 document.getElementById("pauseResume").addEventListener("click",toggleGamePause);
+function canRetryAnotherPhase(){
+  return activeStage===ANOTHER_STAGE&&campaignUI.isDeveloperEnabled()&&anotherFight.validPracticePhase(retryPhase);
+}
+document.getElementById("pauseAnotherRetry").addEventListener("click",()=>{
+  if(gameState!=="pause"||!canRetryAnotherPhase())return;
+  clearBattleInput();pauseActions.hidden=true;
+  startAnotherFight(selectedShip,retryPhase);
+});
 document.getElementById("pauseTitle").addEventListener("click",()=>{
   if(gameState!=="pause")return;
   pauseActions.hidden=true;gameState="title";
@@ -207,11 +222,12 @@ function togglePlayerGuard(){
 }
 // クリックでも開始
 canvas.addEventListener("pointerdown", (e) => {
-  if(e.button===2){e.preventDefault();useFullHeal();return;}
+  if(e.button===2){e.preventDefault();if(!anotherFight.dialogueActive())useFullHeal();return;}
   if (e.button !== 0) return;
   if (gameState === "win") returnToStageScreen();
   else if (gameState === "gameover") startGame(activeStage,retryRound,retryPhase);
   else if (gameState === "play") {
+    if(anotherFight.dialogueActive()){anotherFight.advanceDialogue();return;}
     if(chargeFinalFinish())return;
     trackAim(e);
     if(shipIs("shooter")&&(!inBombPhase()||forgeWallShotMode()||forgeLastBombMode()))shipState.held=true;
@@ -227,6 +243,8 @@ function update(dt) {
     return;
   }
 
+  if(anotherFight.dialogueActive()){anotherFight.tickDialogue(dt);return;}
+  if(anotherFight.collapsing()){anotherFight.complete(dt);return;}
   const worldDt = dt * forgeClusterTimeScale(dt);
   if(controls.down("primary"))firePlayerShot();
   updateShip(dt);
@@ -258,6 +276,7 @@ function update(dt) {
   updateBullets(worldDt,dt);
   collideWithShield();
   updateParryRipples(dt);
+  if(player.hp>0)updateGraze(dt);
 
   // 時間切れのフレームでも、弾に当たってHPが0なら突破にならない。
   if(another)anotherFight.complete(dt);
@@ -385,11 +404,12 @@ function draw() {
 
   const canShake=gameState==="play"&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const forge=activeStage===2?forgeBoss():null;
+  const anotherRumble=canShake?anotherFight.lastRumble():0;
   const rumble=canShake?forgeEnduranceRumble(forge?.cube?.last):0;
-  if(rumble>0){
-    ctx.fillStyle="#101927";
+  if(rumble>0||anotherRumble>0){
+    ctx.fillStyle=anotherRumble>0?"#0b0819":"#101927";
     ctx.fillRect(0,0,WORLD.width,WORLD.height);
-  }else drawStage();
+  }else if(anotherFight.inSpace())anotherFight.drawSpace();else drawStage();
 
   ctx.save();
   const finale=activeStage===1?finalCinematicClock():-1;
@@ -397,19 +417,19 @@ function draw() {
     if(finale>=0)ctx.translate(Math.sin(finale*83)*6,Math.cos(finale*101)*5);
     else{
       const fade=stompShake/STOMP_SHAKE_TIME;
-      const time=forge?.cube?.age??0;
-      const x=rumble*(.72*Math.sin(time*39)+.28*Math.sin(time*71))+
+      const time=anotherRumble>0?anotherFight.lastAge():forge?.cube?.age??0;
+      const x=(rumble+anotherRumble)*(.72*Math.sin(time*39)+.28*Math.sin(time*71))+
         Math.sin(stompShake*117)*3.5*fade;
-      const y=rumble*(.42*Math.cos(time*32)+.18*Math.sin(time*57))+
+      const y=(rumble+anotherRumble)*(.42*Math.cos(time*32)+.18*Math.sin(time*57))+
         Math.cos(stompShake*143)*2.5*fade;
-      if(rumble>0||stompShake>0)ctx.translate(Math.max(-6,Math.min(6,x)),Math.max(-4,Math.min(4,y)));
+      if(rumble>0||anotherRumble>0||stompShake>0)ctx.translate(Math.max(-6,Math.min(6,x)),Math.max(-4,Math.min(4,y)));
     }
     // The rumble moves the entire playfield in X/Y, but never changes its scale.
-    if(rumble>0||(activeStage===1&&(finale>=0||stompShake>0)))drawStage();
+    if(rumble>0||anotherRumble>0||(activeStage===1&&(finale>=0||stompShake>0)))drawStage();
   }
   drawImpactWorld();
   drawFinalHazards();
-  drawPowerups();
+  drawPowerups();drawGraze();
   if(activeStage===ANOTHER_STAGE)anotherFight.draw();else drawEnemies();
   drawParryWave();
   drawPlayer();
@@ -426,6 +446,7 @@ function draw() {
   drawRecoveryLesson();
   drawFinalGather();
   ctx.restore();
+  if(canShake)anotherFight.drawLastGlitch(ctx);
   drawImpactPerks();
   drawFinalCounterBanner();
   drawFinalWarning();
@@ -449,8 +470,9 @@ function draw() {
   }
 
   if(activeStage===1)drawFinalFinish();
+  else if(anotherFight.collapsing())anotherFight.drawCollapse();
   else if(gameState==="win"&&activeStage===ANOTHER_STAGE){
-    drawOverlay();drawMessage("ANOTHER / CLEAR","一枚目を突破　/　この先のカードは制作予定");
+    drawOverlay();drawMessage("ANOTHER / CLEAR",anotherFight.clearMethod()+"　/　"+anotherRules().title);
   }else if(gameState==="win"){
     drawOverlay();
     drawMessage("STAGE 02 CLEAR","訓練＋"+(IMPACT_OPPONENTS.length-1)+"戦突破　/　Enter・クリックでステージ画面へ");
@@ -498,7 +520,7 @@ function loop(now) {
   flushStage2Shots();
   syncGameAudio();
   updateArenaGuide();
-  syncDifficulty();
+  syncDifficulty();syncGraze();
   stageUI();
   draw();
   clearReplay.frame(canvas,gameState,player.hp>0?replayRunBadges:null);

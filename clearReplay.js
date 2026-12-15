@@ -40,8 +40,9 @@ const clearReplay=(()=>{
     playerVideo.src=currentUrl;playerVideo.hidden=false;
     download.href=currentUrl;download.download=fileName(record);download.hidden=false;
   }
+  const modeName=level=>ANOTHER_MODES[level]?.title||ANOTHER_MODES.contrary.title;
   const stageName=n=>n===2?"踏圧試験区":"原点の連戦";
-  const fileName=r=>"STOMP_RUSH_2_STAGE"+r.stage+"_"+new Date(r.at).toISOString().replace(/[:.]/g,"-")+"."+(r.blob.type.includes("mp4")?"mp4":"webm");
+  const fileName=r=>"STOMP_RUSH_2_"+(r.another?"ANOTHER_"+r.level:"STAGE"+r.stage)+"_"+new Date(r.at).toISOString().replace(/[:.]/g,"-")+"."+(r.blob.type.includes("mp4")?"mp4":"webm");
   function exportFile(r){
     const url=URL.createObjectURL(r.blob);
     const link=document.createElement("a");link.href=url;link.download=fileName(r);link.click();
@@ -54,15 +55,19 @@ const clearReplay=(()=>{
     try{
       const rows=await records("readonly",s=>s.getAll());
       if(token!==revision)return;
-      hint.textContent=rows.length?"各ステージの最新保存1本。対戦画面とゲーム内音声。旧リプレイは無音です。":"保存済みリプレイはありません。クリア画面から保存できます。";
+      hint.textContent=rows.length?"各ステージ・アナザーは難易度別に最新1本。対応ブラウザではゲーム音付き。":"保存済みリプレイはありません。クリア画面から保存できます。";
       for(const r of rows){
         const b=document.createElement("button");b.type="button";
         const level={easy:"イージー",normal:"ノーマル",hard:"ハード"}[r.level]||"";
-        b.textContent="▶ STAGE "+r.stage+" "+stageName(r.stage)+" / "+level+" / "+new Date(r.at).toLocaleString("ja-JP");
+        b.textContent=(r.another?"▶ ANOTHER":"▶ STAGE "+r.stage+" "+stageName(r.stage)+" / "+level)+" / "+new Date(r.at).toLocaleString("ja-JP");
         const audioLabel=typeof r.badges!=="object"||r.badges===null?"旧録画・バッジ未記録 / 無音":r.hasAudio?"ゲーム音付き":"無音";
         b.textContent+=" / "+audioLabel;
         b.setAttribute("aria-pressed","false");
         if(r.badges)replayBadgeUI.decorate(b,r.badges);
+        if(r.another){
+          const badge=document.createElement("span");badge.className="replay-badge another-difficulty-badge";
+          badge.dataset.mode=r.level;badge.textContent=modeName(r.level);b.append(badge);
+        }
         b.addEventListener("click",()=>{
           for(const item of list.querySelectorAll("button"))item.setAttribute("aria-pressed",String(item===b));
           watch(r);
@@ -103,7 +108,8 @@ const clearReplay=(()=>{
         const mime=mimeFor(false);
         rec=new MediaRecorder(stream,{...options,...(mime?{mimeType:mime}:{})});
       }
-      const r={stage,level,board,boardCtx,stream,rec,chunks:[],bytes:0,at:0,lastFrame:-Infinity,done:false,keep:false};
+      const another=stage===ANOTHER_STAGE;
+      const r={stage:another?"another:"+level:stage,another,level,board,boardCtx,stream,rec,chunks:[],bytes:0,at:0,lastFrame:-Infinity,done:false,keep:false};
       rec.ondataavailable=e=>{
         if(!e.data.size||(r.done&&!r.keep))return;
         r.bytes+=e.data.size;
@@ -112,11 +118,22 @@ const clearReplay=(()=>{
       };
       rec.onstop=()=>{
         r.stream.getTracks().forEach(t=>t.stop());
-        if(token!==generation){r.chunks.length=0;return;}
-        if(r.keep&&r.chunks.length){
-          latest={stage:r.stage,level:r.level,at:r.at,badges:r.badges,hasAudio:r.stream.getAudioTracks().length>0,blob:new Blob(r.chunks,{type:rec.mimeType||"video/webm"})};
-          tell("保存すると、このステージの前のリプレイを置き換えます。",true);
-        }else if(r.keep){tell("リプレイ動画を作れませんでした。");}
+        if(r.keep&&r.chunks.length&&(r.another||token===generation)){
+          const clip={stage:r.stage,another:r.another,level:r.level,at:r.at,badges:r.badges,hasAudio:r.stream.getAudioTracks().length>0,blob:new Blob(r.chunks,{type:rec.mimeType||"video/webm"})};
+          if(token===generation)latest=clip;
+          if(r.another){
+            if(latest===clip)tell("難易度バッジ付きリプレイを保存中…");
+            records("readwrite",s=>s.put(clip)).then(()=>{
+              if(latest!==clip)return;
+              save.dataset.export="yes";save.textContent="リプレイをダウンロード";
+              tell("保存済み：クリアリプレイ → "+modeName(r.level),true);
+            },()=>{
+              if(latest!==clip)return;
+              save.dataset.export="yes";save.textContent="リプレイをダウンロード";
+              tell("ブラウザ内に保存できません。動画をダウンロードできます。",true);
+            });
+          }else tell("保存すると、このステージの前のリプレイを置き換えます。",true);
+        }else if(r.keep&&token===generation){tell("リプレイ動画を作れませんでした。");}
         r.chunks.length=0;
       };
       rec.onerror=()=>{stop(r,false);if(token===generation)tell("録画に失敗しました。");};
@@ -137,6 +154,14 @@ const clearReplay=(()=>{
     const now=performance.now();
     if(now-r.lastFrame>=31||(state==="win"&&!r.at)){
       r.boardCtx.drawImage(source,0,0,r.board.width,r.board.height);r.lastFrame=now;
+      if(r.another){
+        const c=r.boardCtx,name=modeName(r.level);
+        c.save();c.textBaseline="middle";c.font="bold 12px sans-serif";
+        const w=c.measureText(name).width+26;
+        c.fillStyle="#160e2b";c.fillRect(8,8,w,24);
+        c.strokeStyle="#f2b5ff";c.strokeRect(8.5,8.5,w-1,23);
+        c.fillStyle="#ffe0ff";c.fillText("✦ "+name,15,20);c.restore();
+      }
     }
     if(state==="win"&&!r.at){
       if(!badges){stop(r,false);return;}

@@ -65,7 +65,7 @@ const shipProgress=(()=>{
     if(!sortie||sortie.settled)return sortie?.result??null;
     sortie.settled=true;
     records=load()??records;
-    const row=records[sortie.ship],before=sortie.practice?CAP:row.total,clear=cleared&&!sortie.practice?CLEAR[sortie.stage]:0;
+    const row=records[sortie.ship],before=sortie.practice?CAP:row.total,clear=cleared&&!sortie.practice?(sortie.stage===ANOTHER_STAGE?ANOTHER_CLEAR_XP:CLEAR[sortie.stage]):0;
     const earned=sortie.earned+clear;
     const after=sortie.practice?before:clampTotal(before+earned);
     let saved=true;

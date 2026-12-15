@@ -2,6 +2,9 @@
 
 const GRAVITY = 2000;
 const JUMP_SPEED = 750;
+const SHORT_JUMP_SPEED = 310;
+const MIN_JUMP_RISE = .055;
+const LAST_SPELL_PILOT_SCALE = .78;
 const MOVE_SPEED = 300;
 const MAX_JUMPS = 2;
 const FALL_GRAVITY_RATE = 2;
@@ -41,6 +44,7 @@ function resetPlayer() {
   player.impactDiveHeight=0;
   player.frameIndex = 0;
   player.frameTimer = 0;
+  player.jumpRise=null;
   player.facing = 1;
   player.hp = shipMaxHp();
   resetPetrify(player);
@@ -64,10 +68,13 @@ const ANIMS = {
 
 const FRAME_TIME = 0.12;
 function jumpPlayer(){
+  if(anotherFight.inSpace())return;
   if(gameState!=="play"||player.jumpsLeft<=0||isPetrified(player))return;
   if(impactBuried()){impactExitBurrow();return;}
   player.impactDive=false;player.vy=-JUMP_SPEED;player.jumpsLeft--;player.isGrounded=false;
+  player.jumpRise={age:0,released:false};
 }
+function releaseJumpPlayer(){if(player.jumpRise)player.jumpRise.released=true;}
 // 床との当たり判定
 function collideWithFloor(prevBottom) {
   const bottom = player.y + player.h;
@@ -105,8 +112,35 @@ function decideState() {
   return "idle";
 }
 
+function updateSpacePlayer(dt){
+  const frozen=isPetrified(player),reverse=controlsAreReversed()?-1:1;
+  const x=frozen?0:controls.moving()*reverse,y=frozen?0:controls.flyingY()*reverse;
+  const max=246*(controls.focused()?FOCUS_MOVE_RATE:1),scale=max/Math.max(1,Math.hypot(x,y));
+  const decay=Math.exp(-(frozen?32:controls.focused()?22:x||y?15:10)*dt);
+  const move=(position,velocity,target,limit)=>{
+    const rate=-(Math.log(decay)/dt)||10;
+    const next=Math.max(0,Math.min(limit,position+target*dt+(velocity-target)*(1-decay)/rate));
+    return [next,next===0||next===limit?0:target+(velocity-target)*decay];
+  };
+  if(dt>0){
+    [player.x,player.vx]=move(player.x,player.vx,x*scale,WORLD.width-player.w);
+    [player.y,player.vy]=move(player.y,player.vy,y*scale,WORLD.height-player.h);
+  }
+  if(x)player.facing=Math.sign(x);
+  player.state="fall";player.isGrounded=false;player.impactDive=false;
+  player.hitTimer=Math.max(0,player.hitTimer-dt);tickPetrify(player,dt);
+}
+
 // プレイヤーを動かす
 function updatePlayer(dt) {
+  if(anotherFight.inSpace()){
+    if(anotherFight.spaceLifting()){
+      player.hitTimer=Math.max(0,player.hitTimer-dt);tickPetrify(player,dt);
+      return;
+    }
+    updateSpacePlayer(dt);
+    return;
+  }
   player.vx=isPetrified(player)?0:controls.moving()*MOVE_SPEED*(controls.focused()?FOCUS_MOVE_RATE:1);
   if (controlsAreReversed() || impactReversed()) player.vx *= -1;
   player.x += player.vx * dt;
@@ -145,6 +179,14 @@ function updatePlayer(dt) {
     }
   }
 
+  const rise=player.jumpRise;
+  if(rise){
+    rise.age+=dt;
+    if(player.vy>=0||isPetrified(player))player.jumpRise=null;
+    else if(rise.released&&rise.age>=MIN_JUMP_RISE){
+      player.vy=Math.max(player.vy,-SHORT_JUMP_SPEED);player.jumpRise=null;
+    }
+  }
   const g = player.vy > 0
     ? GRAVITY * FALL_GRAVITY_RATE
     : GRAVITY;
@@ -207,7 +249,7 @@ function damagePlayer(damage,checkedShip=false) {
   const hpFloor = anotherFight.recordPracticeHit() ? .25 : 0;
   const lost = Math.min(Math.max(0,player.hp-hpFloor), damage);
   player.hp -= lost;
-  if(lost>0)loseReplayBadge("noDamage");
+  if(lost>0){loseReplayBadge("noDamage");playSfx("playerHit");}
   player.hitTimer = HIT_TIME;
   return lost;
 }
@@ -246,6 +288,10 @@ function drawPlayer() {
   if(activeStage===2&&player.impactDive&&player.impactDiveHeight>=IMPACT_HEAVY_HEIGHT){
     ctx.save();ctx.shadowColor="#ffe087";ctx.shadowBlur=14;ctx.fillStyle="#fff3ba";
     ctx.fillRect(player.x-3,player.y-3,player.w+6,player.h+6);ctx.restore();
+  }
+  if(anotherFight.inLast()){
+    const x=player.x+player.w/2,y=player.y+player.h/2;
+    ctx.translate(x,y);ctx.scale(LAST_SPELL_PILOT_SCALE,LAST_SPELL_PILOT_SCALE);ctx.translate(-x,-y);
   }
   const cosmetics=campaignUI.cosmetics();
   drawSr2Accessories(ctx,player.x,player.y+offsetY,player.w,player.h,player.facing,cosmetics,true);
