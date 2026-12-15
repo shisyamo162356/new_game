@@ -185,7 +185,7 @@ function skipStageTutorial(){
   return true;
 }
 function togglePlayerGuard(){
-  if(shipIs("shooter")||shipIs("beginner"))return;
+  if(shipIs("shooter"))return;
   shieldEnabled=!shieldEnabled;
   updateShield(0);
   playSfx(shieldEnabled?"shieldOn":"shieldOff");

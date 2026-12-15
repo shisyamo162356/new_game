@@ -66,8 +66,8 @@ const stageUI = (() => {
       if(shipIs("shooter")&&step==="shield")return ["TRAINING 01 / 05","オプションから撃つ","敵へ照準を合わせ、ショットを長押し。","#bdb1ff","intro"];
       if(shipParryLesson(enemy))return ["TRAINING 03 / 05","接触直前にパリィ","敵に触れる寸前に "+shipPrimaryLabel()+"。盾をしまうと練習しやすい。","#ffc978","intro"];
       if(step==="shield") return ["TRAINING 01 / 05","青い盾を当てる","敵に近づき、回転している盾を本体に当てよう。","#89efff","intro"];
-      if(step==="stomp") return ["TRAINING 02 / 05","上から踏みつける",shieldEnabled&&!shipIs("beginner")?controlLabel("guard")+" で盾をしまい、"+controlLabel("jump")+" で跳ぶ。":"盾はOFF。上から落ちて敵を踏もう。","#ffc978","intro"];
-      return ["TRAINING 03 / 05","狙ってショット",shieldEnabled?(controls.inputDevice()==="gamepad"?"右スティックで狙い、"+controlLabel("primary")+" で撃つ。":"敵にカーソルを合わせて左クリック。"):controlLabel("guard")+" で盾をONに戻してから、敵を狙って撃つ。","#ffc978","intro"];
+      if(step==="stomp") return ["TRAINING 02 / 05","上から踏みつける",shieldEnabled?controlLabel("guard")+" で盾をしまい、"+controlLabel("jump")+" で跳ぶ。":"盾はOFF。上から落ちて敵を踏もう。","#ffc978","intro"];
+      return ["TRAINING 03 / 05","狙ってショット",(shieldEnabled||shipIs("beginner")||shipIs("shooter"))?(controls.inputDevice()==="gamepad"?"右スティックで狙い、"+controlLabel("primary")+" で撃つ。":"敵にカーソルを合わせて左クリック。"):controlLabel("guard")+" で盾をONに戻してから、敵を狙って撃つ。","#ffc978","intro"];
     }
     if(enemy?.type==="mirrorBoss"&&shipIs("shooter"))return ["REFLECT","敵弾をショットで撃ち返す","本体でなく、向かってきた弾に照準を合わせよう。","#82f4cf","duel"];
     if(enemy?.type==="mirrorBoss"&&shipIs("parry"))return ["REFLECT","接触寸前のパリィで撃ち返す",shipPrimaryLabel()+" で反射。邪魔なら盾をしまおう。","#82f4cf","duel"];

@@ -42,7 +42,7 @@ function updateArenaGuide() {
   shieldStatus.parentElement.dataset.guard=bombActive?"bomb":stolen?"stolen":buried?"buried":charge?"charged":shieldEnabled?"on":"off";
   bindingLabel.textContent = warning ? "攻撃は予告後" : finishing ? shoot : wallShoot ? shoot+"：撃つ / "+bomb+"：ボム" : bombMode ? shoot+" / "+bomb : shoot;
   if(shipIs("shooter"))shieldStatus.textContent="SHOOTER ｜ 盾なし";
-  if(shipIs("beginner"))shieldStatus.textContent="SUPPORT ｜ 常時3枚盾";
+  if(shipIs("beginner")&&!bombActive&&!stolen&&!buried&&!charge&&shieldEnabled)shieldStatus.textContent=controlLabel("guard")+"：盾 ON（3枚）";
   if(shipIs("parry")&&!finishing){actionLabel.textContent=shipState.pips===3?"✦ バースト準備完了":"◇ パリィ "+shipState.pips+" / 3";bindingLabel.textContent=shoot+(bombMode?" ｜ ボム "+bomb:"");}
   if(controls.focused())bindingLabel.textContent+=" ｜ 低速";
   actionLabel.classList.toggle("bomb-mode", bombMode);

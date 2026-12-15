@@ -420,7 +420,7 @@ function drawTutorialHud() {
   ctx.fillText("チュートリアル　"+(lesson==="focus"?4:lesson?5:e.maxHp-e.hp+1)+"/5",320,108);
   ctx.fillStyle="#e8eeff";
   if(!lesson&&shipIs("shooter")&&step.attack==="shield")text.shield="敵を狙ってショット長押しで追尾弾";
-  if(!lesson&&shipIs("beginner")&&step.attack==="stomp")text.stomp="三枚盾はそのまま。敵を上から踏む";
+  if(!lesson&&shipIs("beginner")&&step.attack==="bullet"&&!shieldEnabled)text.bullet="盾OFFのままでもショットを撃てる";
   if(shipParryLesson(e))text.bullet="接触寸前に "+shipPrimaryLabel()+" でパリィ";
   ctx.fillText(lesson==="focus"?focusLessonHint():lesson==="heal"?(controls.inputDevice()==="gamepad"?controlLabel("heal"):"右クリック / "+controlLabel("heal"))+" で全回復":lesson?"回復の練習：まずは避けられない弾幕演出":text[step.attack],320,125,414);
   ctx.restore();
