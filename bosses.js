@@ -24,9 +24,13 @@ function canDamageEnemy(enemy, attack) {
   if (enemy.type === "mirrorBoss") return attack === "reflected";
   const attackFamily = attack === "reflected" ? "bullet" : attack;
   if(enemy.type==="sequenceBoss"){
-    if(attackFamily==="stomp"&&shieldEnabled)return false;
-    if(attackFamily==="bullet"&&!shieldEnabled)return false;
-    return bossStep(enemy)?.attack===attackFamily;
+    const wanted=bossStep(enemy)?.attack;
+    if(shipIs("shooter")&&wanted==="shield")return attackFamily==="bullet";
+    if(shipIs("standard")||shipIs("parry")){
+      if(attackFamily==="stomp"&&shieldEnabled)return false;
+      if(attackFamily==="bullet"&&!shieldEnabled&&!shipIs("parry"))return false;
+    }
+    return wanted===attackFamily;
   }
   return resistanceOf(enemy).blocks !== attackFamily;
 }
@@ -62,7 +66,7 @@ function drawBossGimmick(enemy) {
   const cx = enemy.x + enemy.w / 2;
   const safeX = Math.max(92, Math.min(WORLD.width - 92, cx));
   const label = mirror ? (winding ? "発射予告：盾で返せ" : "盾で返した弾だけ有効")
-    : enemy.recoveryLesson ? "4/4　全回復" : (enemy.maxHp - enemy.hp + 1) + "/4　" + step.label;
+    : enemy.recoveryLesson ? (enemy.recoveryLesson==="focus"?"4/5　低速移動":"5/5　全回復") : (enemy.maxHp - enemy.hp + 1) + "/5　" + (shipIs("shooter")&&step.attack==="shield"?"追尾ショット":shipParryLesson(enemy)?"接触をパリィ":step.label);
   const color = mirror ? (winding ? "#ffae89" : "#5eead4") : enemy.recoveryLesson ? "#80f4af" : step.color;
 
   ctx.save();

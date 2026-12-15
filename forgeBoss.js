@@ -29,7 +29,7 @@ function forgeBoss(){
 }
 function initForgeBoss(e){
   Object.assign(e,{phase:"survival",x:WORLD.width/2-e.w/2,y:54,
-    survive:FORGE_SURVIVAL,survivalClock:0,survivalPart:-1,forgeNext:0,forgePlans:[],forgeWalls:[],
+    survive:shipEndurance(FORGE_SURVIVAL),survivalClock:0,survivalPart:-1,forgeNext:0,forgePlans:[],forgeWalls:[],
     bodyTimer:1.2,bodyVolley:0,forgeGuideTime:0,
     hp:FORGE_BODY_HP,maxHp:FORGE_BODY_HP,forgeBodyHeight:e.h});
 }
@@ -162,10 +162,11 @@ function forgeCluster(e,strong=false){
   for(let k=0;k<arms;k++){
     const dir=a+(k-(arms-1)/2)*.44+Math.sin(n*1.8)*.15;
     const cx=x+Math.cos(dir)*30,cy=y+Math.sin(dir)*30;
+    const ring=strong?{expanded:false}:null;
     for(let j=0;j<grains;j++){
       const t=spin+j*2*Math.PI/grains,r=strong?20:13;
       forgeShot(e,cx+Math.cos(t)*r,cy+Math.sin(t)*r,dir,145+k*9+(n%3)*15,
-        (n+k)%2?"gap":"aim",0,strong?forgeCubeRand(5.3,9.1):5,{forgeDot:true,...(strong?{forgeTint:FORGE_CUBE_COLORS[(k+n)%8]}:{})});
+        (n+k)%2?"gap":"aim",0,strong?forgeCubeRand(5.3,9.1):5,{forgeDot:true,...(strong?{forgeTint:FORGE_CUBE_COLORS[(k+n)%8],forgeShockRing:ring,forgeShockAngle:t}:{})});
     }
   }
   // Keep the small clusters intact. Every fourth volley adds two larger drifting rings.
@@ -175,18 +176,19 @@ function forgeCluster(e,strong=false){
       const dir=.16+Math.random()*(Math.PI-.32);
       const cx=x+Math.cos(dir)*55,cy=y+Math.sin(dir)*55;
       const bits=strong?24:18, radius=strong?44:32;
+      const ring=strong?{expanded:false}:null;
       for(let j=0;j<bits;j++){
         const t=spin+j*2*Math.PI/bits;
         forgeShot(e,cx+Math.cos(t)*radius,cy+Math.sin(t)*radius,dir,116,"gap",0,strong?forgeCubeRand(6,10):6,
-          {forgeDot:true,forgeClusterLarge:true,forgeTint:strong?FORGE_CUBE_COLORS[(k*2+n)%8]:"#e4c2ff"});
+          {forgeDot:true,forgeClusterLarge:true,forgeTint:strong?FORGE_CUBE_COLORS[(k*2+n)%8]:"#e4c2ff",...(strong?{forgeShockRing:ring,forgeShockAngle:t}:{})});
       }
     }
   }
   playSfx("frenzy",{volume:.50});
 }
 function updateForgeSurvival(e,dt){
-  e.survivalClock=Math.min(FORGE_SURVIVAL,e.survivalClock+dt);
-  e.survive=Math.max(0,FORGE_SURVIVAL-e.survivalClock);
+  e.survivalClock=Math.min(FORGE_SURVIVAL,e.survivalClock+dt*FORGE_SURVIVAL/shipEndurance(FORGE_SURVIVAL));
+  e.survive=shipEndurance(Math.max(0,FORGE_SURVIVAL-e.survivalClock));
   if(e.survive<=1e-8){
     e.survive=0;e.phase="warning";e.phaseTimer=FORGE_INTRO;
     clearRoundBullets();clearImpactRound();e.forgeWalls=[];e.forgePlans=[];
@@ -219,7 +221,7 @@ function updateForgeSurvival(e,dt){
 }
 // Phase two owns its hazards. The survival attacks above retain their original timing.
 function startForgeArmor(e){
-  e.phase="duel";e.h=e.forgeBodyHeight;e.armorLeft=FORGE_ARMOR_MAX;e.coreLeft=0;e.duelClock=0;
+  e.phase="duel";e.h=e.forgeBodyHeight;e.armorLeft=shipRequirement(FORGE_ARMOR_MAX);e.coreLeft=0;e.duelClock=0;
   e.attackTimer=1.05;e.attackIndex=0;e.duelKeys=[];e.duelWalls=[];e.duelLasers=null;e.duelSweep=null;e.armorPattern=0;
   e.hitTimer=0;e.x=WORLD.width/2-e.w/2;e.y=132;
 }
@@ -229,10 +231,10 @@ function forgeOpenCore(e){
   clearRoundBullets();e.duelWalls=[];e.duelKeys=[];e.duelLasers=null;e.duelSweep=null;
   impactRing(impactCenter(e),e.y+e.h/2,107,.65,"#ffed9c");playSfx("chargeHigh");
 }
-function forgeCoreDamage(e,n,source){
-  if(!forgeIsOpen(e)||!e.alive||e.hitTimer>0||n<=0||!["stomp","bullet","shield","reflected"].includes(source))return 0;
+function forgeCoreDamage(e,n,source,rapid=false){
+  if(!forgeIsOpen(e)||!e.alive||(!rapid&&e.hitTimer>0)||n<=0||!["stomp","bullet","shield","reflected"].includes(source))return 0;
   const lost=Math.min(n,e.coreLeft,e.hp);
-  e.hp-=lost;e.coreLeft-=lost;e.hitTimer=.22;
+  e.hp=Math.max(0,Number((e.hp-lost).toFixed(6)));e.coreLeft=Math.max(0,Number((e.coreLeft-lost).toFixed(6)));e.hitTimer=rapid?.075:.22;
   createHitEffect(impactCenter(e),e.y+e.h/2);
   if(e.hp<=0)forgeStartCube(e);
   else if(e.coreLeft<=0){
@@ -248,6 +250,21 @@ const FORGE_CUBE_COLORS=["#ff729e","#ffa758","#ffec82","#a1ff94","#59efdf","#81c
 const forgeCubeRand=(a,b)=>a+(b-a)*Math.random();
 const forgeCubeColor=()=>FORGE_CUBE_COLORS[Math.floor(Math.random()*FORGE_CUBE_COLORS.length)];
 
+function forgeShipBurst(e){
+  if(!e?.alive||e.type!=="impactForge")return false;
+  if(e.phase==="duel"){
+    e.armorLeft=0;forgeOpenCore(e);
+  }else if(e.phase==="core"){
+    e.hitTimer=0;forgeCoreDamage(e,10,"reflected");
+  }else if(e.phase==="cube"){
+    const c=e.cube;
+    for(let i=0;i<2&&!c.last&&c.intro<=0&&c.penalty<=0;i++){
+      if(!forgeCubeTurn(e,forgeCubeDirection(c),true))break;
+    }
+  }
+  // Consume the burst on invulnerable scripted phases without skipping them.
+  return true;
+}
 function forgeCubeClear(c){
   c.attack=null;c.grains=[];c.waves=[];c.discs=[];c.streams=[];
   c.guard=0;c.hop=null;
@@ -264,12 +281,13 @@ function forgeStartCube(e){
   impactRing(impactCenter(e),e.y+e.h/2,146,.82,"#fff5c3");
   playSfx("survivalAlarm");
 }
-function forgeCubeDirection(c){return c.right<FORGE_CUBE_CODES[c.index][0]?1:-1;}
-function forgeCubeTurn(e,dir){
+function forgeCubeCode(c){return FORGE_CUBE_CODES[c.index].map(shipRequirement);}
+function forgeCubeDirection(c){return c.right<forgeCubeCode(c)[0]?1:-1;}
+function forgeCubeTurn(e,dir,burst=false){
   const c=e.cube;
-  if(e.phase!=="cube"||c.intro>0||c.turn>0||c.penalty>0||c.last||!dir
-    ||c.guard>0||floor.y-e.h-e.y>13)return false;
-  const [needR,needL]=FORGE_CUBE_CODES[c.index];
+  if(e.phase!=="cube"||c.intro>0||c.penalty>0||c.last||!dir
+    ||(!burst&&(c.turn>0||c.guard>0||floor.y-e.h-e.y>13)))return false;
+  const [needR,needL]=forgeCubeCode(c);
   c.turnFrom=c.heading;c.heading+=dir;c.turn=.27;
   const expect=forgeCubeDirection(c);
   if(dir!==expect){
@@ -477,9 +495,60 @@ function updateForgeCube(e,dt){
   if(c.attack)updateForgeCubeAttack(e,dt);
   else if((c.fire-=dt)<=0&&!c.hop&&c.guard<=0)forgeCubeBeginAttack(e);
 }
+function forgeOverloadTier(c){
+  return ["mix","ofuda","frenzy"].indexOf(c.last?.stage);
+}
+function forgeOverloadPose(e){
+  const q=e.cube.last,r=e.w/2,reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const t=e.cube.age,arrival=q.stage==="mix"?Math.min(1,q.t/.78):1;
+  const p=arrival*arrival*(3-2*arrival);
+  const x=impactCenter(e),groundY=floor.y-e.h+r;
+  const targetY=floor.y*.43+(reduced?0:Math.sin(t*3.8)*4);
+  const y=groundY+(targetY-groundY)*p;
+  return {x:x+(WORLD.width/2-x)*p,y,reduced};
+}
+function drawForgeOverloadArena(e,W,H,tier){
+  const c=e.cube,{x,y,reduced}=forgeOverloadPose(e),t=c.age;
+  const q=c.last;
+  // Only the low-alpha backdrop cycles; the center glow pulses independently.
+  const hue=reduced?([266,312,234][tier]):t*([29,49,79][tier])+tier*54;
+  const saturation=[72,85,96][tier],strength=[.085,.139,.194][tier];
+  const wash=ctx.createLinearGradient(0,H,W,0);
+  const color=(h,l,a)=>"hsla("+((h%360+360)%360)+","+saturation+"%,"+l+"%,"+a+")";
+  wash.addColorStop(0,color(hue,36,strength*.66));
+  wash.addColorStop(.32,color(hue+94,49,strength));
+  wash.addColorStop(.69,color(hue+183,48,strength));
+  wash.addColorStop(1,color(hue+270,38,strength*.8));
+  ctx.fillStyle=wash;ctx.fillRect(0,0,W,H);
+  const breathing=t*(Math.PI*2)*.92;
+  const light=ctx.createRadialGradient(x,y,8,x,y,tier===2?161:128);
+  const pulse=tier===2&&!reduced ? .045+.064*(.5+.5*Math.sin(breathing))**2 : .04;
+  light.addColorStop(0,color(hue+132,69,strength+pulse));
+  light.addColorStop(.44,color(hue+222,52,strength*.74+pulse*.4));
+  light.addColorStop(1,color(hue,42,0));
+  ctx.fillStyle=light;ctx.fillRect(0,0,W,H);
+  if(reduced)return;
+  // Outer radius encompasses every corner. It contracts into the same pose
+  // used by the cube renderer instead of following the simulation hitbox.
+  const start=Math.hypot(Math.max(x,W-x),Math.max(y,H-y))+20,end=e.w*.42;
+  const period=[3.15,2.09,1.34][tier],pace=[.99,1.12,1.35][tier];
+  const alpha=[.135,.25,.36][tier];
+  for(let i=0;i<3;i++){
+    const progress=((t/period+i*.34)%1);
+    const enter=q.stage==="mix"?Math.min(1,q.t*1.2):1;
+    const radius=start+(end-start)*Math.pow(progress,pace);
+    ctx.globalAlpha=Math.sin(Math.PI*progress)**.78*enter;
+    ctx.lineWidth=[1,1.35,1.65][tier]+i*.31;
+    ctx.strokeStyle=color(hue+116+i*73,[72,76,81][tier],alpha);
+    ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.stroke();
+  }
+  ctx.globalAlpha=1;
+}
 function drawForgeCubeArena(e){
   const c=e.cube,H=floor.y,W=WORLD.width;
   ctx.save();ctx.beginPath();ctx.rect(0,0,W,H);ctx.clip();
+  const tier=forgeOverloadTier(c);
+  if(tier>=0)drawForgeOverloadArena(e,W,H,tier);
   drawForgeMissTell(e);
   for(const g of c.grains){
     ctx.fillStyle=g.color;ctx.beginPath();ctx.arc(g.x,g.y,g.r,0,2*Math.PI);ctx.fill();
@@ -530,11 +599,90 @@ function drawForgeCubeMark(x,y,dir,left){
   ctx.textAlign="center";ctx.font="900 17px system-ui";ctx.fillText(String(left),0,6);
   ctx.restore();
 }
+function drawForgeOverloadCube(cx,cy,r,c){
+  const reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const ringPhase=c.last.stage!=="mix",t=c.age,angle=reduced?.67:t*14;
+  const liftRoom=cy-floor.y*.46;
+  const raise=12+Math.max(0,liftRoom)*.33;
+  const rise=reduced||ringPhase?1:Math.min(1,c.last.t/.65);
+  const lift=raise*(1-(1-rise)**2)+(reduced?0:Math.sin(t*4.7)*4*rise);
+  const colors=["#70faff","#fa8cff","#ffe889","#a2d0ff"];
+  const corners=[[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]];
+  // Positive Z faces the camera. Draw only front-facing polygons, farthest first.
+  const faces=[[0,3,2,1],[4,5,6,7],[0,4,7,3],[1,2,6,5],[0,1,5,4],[3,7,6,2]];
+  const project=(x,y,z)=>{const f=5/(5-z);return [x*r*f,y*r*f,z];};
+  function hull(a,alpha,ghost){
+    const s=Math.sin(a),k=Math.cos(a),p=corners.map(([x,y,z])=>{
+      const xx=x*k+z*s, zz=z*k-x*s;
+      return project(xx,y*.965-zz*.262,zz*.965+y*.262);
+    });
+    const order=faces.map((ids,i)=>({ids,i,z:ids.reduce((sum,id)=>sum+p[id][2],0)})).sort((a,b)=>a.z-b.z);
+    for(const {ids,i} of order){
+      const [a,b,d]=ids.map(id=>p[id]);
+      if((b[0]-a[0])*(d[1]-a[1])-(b[1]-a[1])*(d[0]-a[0])<=0)continue;
+      const color=ghost?colors[i%colors.length]:"hsl("+((i*63+(reduced?205:t*100))%360)+" 95% 74%)";
+      ctx.beginPath();ids.forEach((id,j)=>j?ctx.lineTo(p[id][0],p[id][1]):ctx.moveTo(p[id][0],p[id][1]));ctx.closePath();
+      if(!ghost){
+        const fill=ctx.createLinearGradient(-r,-r,r,r);
+        fill.addColorStop(0,"#fff9ff");fill.addColorStop(.31,color);fill.addColorStop(1,"#37224e");
+        ctx.fillStyle=fill;ctx.globalAlpha=alpha;ctx.fill();
+      }
+      ctx.globalAlpha=alpha;ctx.strokeStyle=ghost?color:"#fff6ff";ctx.lineWidth=ghost?1:1.6;ctx.stroke();
+    }
+  }
+  function rings(front){
+    for(let i=0;i<4;i++){
+      const a=i*Math.PI/4+.22+(reduced?0:.15*Math.sin(t*1.4+i));
+      const k=Math.cos(a),s=Math.sin(a),rad=1.82+i*.12,depth=.71+i*.08;
+      ctx.beginPath();
+      // Half-orbits meet at depth zero; layer the cube between the two passes.
+      for(let j=0;j<=32;j++){
+        const u=(front?0:Math.PI)+j*Math.PI/32;
+        const x=Math.cos(u)*rad,y=Math.sin(u)*.42,z=Math.sin(u)*depth;
+        const p=project(x*k-y*s,x*s+y*k,z);
+        if(j)ctx.lineTo(p[0],p[1]);else ctx.moveTo(p[0],p[1]);
+      }
+      ctx.strokeStyle=colors[i];ctx.lineWidth=front?1.35:1;ctx.globalAlpha=front?.67:.32;ctx.stroke();
+      const phase=i*1.68+(reduced?0:t*(4.2+i*.35)*(i%2?-1:1));
+      if((Math.sin(phase)>=0)===front){
+        const pAt=u=>{const x=Math.cos(u)*rad,y=Math.sin(u)*.42;return project(x*k-y*s,x*s+y*k,Math.sin(u)*depth);};
+        const lead=pAt(phase),tail=pAt(phase-(i%2?-.18:.18));
+        ctx.strokeStyle=colors[i];ctx.lineWidth=front?3:1.8;ctx.globalAlpha=front?.86:.48;
+        ctx.beginPath();ctx.moveTo(tail[0],tail[1]);ctx.lineTo(lead[0],lead[1]);ctx.stroke();
+        ctx.fillStyle="#fff7ff";ctx.beginPath();ctx.ellipse(lead[0],lead[1],front?1.8:1.25,front?1.3:.9,a,0,Math.PI*2);ctx.fill();
+      }
+    }
+  }
+  ctx.save();ctx.translate(cx,cy);
+  const glow=ctx.createRadialGradient(0,0,r*.35,0,0,r*2.05);
+  glow.addColorStop(0,"#e8d5ff96");glow.addColorStop(.54,"#9c6cff40");glow.addColorStop(1,"#a580ff00");
+  ctx.fillStyle=glow;ctx.fillRect(-r*2.1,-r*2.1,r*4.2,r*4.2);
+  if(ringPhase)rings(false);
+  if(!reduced){
+    for(let i=3;i>=1;i--){
+      ctx.save();ctx.translate(-i*2.3,i*1.05);hull(angle-i*.46,.065+(3-i)*.035,true);ctx.restore();
+    }
+    for(let i=0;i<8;i++){
+      const a=t*5+i*Math.PI/4,rx=Math.cos(a),ry=Math.sin(a)*.67;
+      ctx.beginPath();ctx.moveTo(rx*r*1.40,ry*r*1.40);ctx.lineTo(rx*r*1.40-ry*(7+i%3*3),ry*r*1.40+rx*(7+i%3*3));
+      ctx.globalAlpha=.27;ctx.strokeStyle=colors[i%4];ctx.lineWidth=1.25;ctx.stroke();
+    }
+  }
+  ctx.globalAlpha=1;ctx.shadowColor="#cf8dff";ctx.shadowBlur=reduced?6:12;hull(angle,1,false);ctx.shadowBlur=0;
+  if(ringPhase)rings(true);
+  ctx.restore();
+}
 function drawForgeCube(e){
   const c=e.cube,r=e.w/2;
   ctx.save();
-  const cx=impactCenter(e),cy=e.y+r;
-  ctx.fillStyle="#090a1f77";ctx.beginPath();ctx.ellipse(cx,floor.y-2,21,4,0,0,2*Math.PI);ctx.fill();
+  const overloaded=forgeOverloadTier(c)>=0;
+  const pose=overloaded?forgeOverloadPose(e):null;
+  const cx=pose?.x??impactCenter(e),cy=pose?.y??e.y+r;
+  ctx.fillStyle=overloaded?"#090a1f42":"#090a1f77";
+  ctx.beginPath();ctx.ellipse(cx,floor.y-2,overloaded?26:21,4,0,0,2*Math.PI);ctx.fill();
+  if(overloaded){
+    drawForgeOverloadCube(cx,cy,r,c);ctx.restore();return;
+  }
   ctx.translate(cx,cy);ctx.save();
   const open=c.last?.stage==="down"||c.last?.stage==="burst",danger=c.penalty>0;
   const q=c.turn?1-c.turn/.27:1;
@@ -547,7 +695,7 @@ function drawForgeCube(e){
   ctx.globalAlpha=.7;ctx.fillRect(-r+7,-r+5,2*r-14,3);ctx.fillRect(-r+6,r-8,7,3);
   ctx.restore();
   if(!c.last&&!danger){
-    const dir=forgeCubeDirection(c),[right,left]=FORGE_CUBE_CODES[c.index];
+    const dir=forgeCubeDirection(c),[right,left]=forgeCubeCode(c);
     drawForgeCubeMark(0,0,dir,dir===1?right-c.right:left-c.left);
   }
   if(c.guard>0){
@@ -573,8 +721,74 @@ function forgeCubeCue(e){
 
 
 // Last HP: timed endurance, then three ground impacts to release the stored energy.
-const FORGE_LAST_MIX=10, FORGE_LAST_OFUDA=20, FORGE_LAST_CLUSTER=5.40;
+const FORGE_LAST_MIX=10, FORGE_LAST_OFUDA=20, FORGE_LAST_CLUSTER=30;
+const FORGE_CLUSTER_TAIL=1.75, FORGE_CLUSTER_LESSONS=[.62,4.35];
+const FORGE_CLUSTER_SLOW=.36, FORGE_CLUSTER_LESSON_TIME=1.65;
+const FORGE_CLUSTER_SHOCK_GAP=.62, FORGE_CLUSTER_RING_CUT=3;
+const FORGE_CLUSTER_SPREAD=34;
 const FORGE_LAST_STEPS=["sweep","laser1","laser2","sweepOne","miss","cluster"];
+const FORGE_TIGHT_HIT_SIZE=2;
+function forgeFinalCluster(e){
+  const q=e?.phase==="cube"?e.cube?.last:null;
+  return q?.stage==="frenzy"&&q.move==="cluster"?q:null;
+}
+function forgeClusterTimeScale(realDt){
+  const q=forgeFinalCluster(forgeBoss());
+  if(!q)return 1;
+  if(q.lessonLeft<=0&&q.guideIndex<FORGE_CLUSTER_LESSONS.length&&q.t>=FORGE_CLUSTER_LESSONS[q.guideIndex]){
+    q.guideIndex++;q.lessonLeft=FORGE_CLUSTER_LESSON_TIME;q.guideHit=false;
+    playSfx("chargeLow",{volume:.45});
+  }
+  const scale=q.lessonLeft>0?FORGE_CLUSTER_SLOW:1;
+  q.feedback=Math.max(0,q.feedback-realDt);
+  q.lessonLeft=Math.max(0,q.lessonLeft-realDt);
+  return scale;
+}
+function forgeShockFinalCluster(e,x){
+  const q=forgeFinalCluster(e);
+  if(!q)return false;
+  const groups=new Map();
+  for(const b of bullets){
+    if(!b.alive||b.owner!=="enemy"||b.ownerId!==e.id||!b.forgeShockRing)continue;
+    const ring=b.forgeShockRing;
+    if(!groups.has(ring))groups.set(ring,{ring,members:[],x:0,y:0,vx:0,vy:0});
+    const g=groups.get(ring);
+    g.members.push(b);g.x+=b.x+b.w/2;g.y+=b.y+b.h/2;g.vx+=b.vx;g.vy+=b.vy;
+  }
+  if(!groups.size)return false;
+  const sorted=[...groups.values()];
+  for(const g of sorted){
+    const n=g.members.length;
+    g.x/=n;g.y/=n;g.vx/=n;g.vy/=n;
+    const ahead=g.vy>25?Math.min(.9,Math.max(0,(floor.y-g.y)/g.vy)):0;
+    g.score=Math.min(Math.abs(g.x-x),Math.abs(g.x+ahead*g.vx-x))+.42*Math.abs(floor.y-g.y);
+  }
+  sorted.sort((a,b)=>a.score-b.score);
+  const cut=sorted.slice(0,FORGE_CLUSTER_RING_CUT);
+  for(const g of cut){
+    for(const b of g.members)b.alive=false;
+    impactRing(g.x,g.y,g.members.length>15?66:35,.40,"#fff0ab");
+  }
+  for(const g of sorted.slice(cut.length)){
+    if(g.ring.expanded)continue;
+    g.ring.expanded=true;
+    for(const b of g.members){
+      b.vx=g.vx*.29+FORGE_CLUSTER_SPREAD*Math.cos(b.forgeShockAngle);
+      b.vy=g.vy*.29+FORGE_CLUSTER_SPREAD*Math.sin(b.forgeShockAngle);
+    }
+  }
+  q.next=Math.max(q.next,q.t+FORGE_CLUSTER_SHOCK_GAP);
+  q.feedback=.85;q.removed=cut.length;
+  if(q.lessonLeft>0&&!q.guideHit){q.guideHit=true;q.lessonLeft=Math.min(q.lessonLeft,.62);}
+  playSfx("chargeMid",{volume:.65});
+  return true;
+}
+function forgeTightPlayerHitbox(){
+  if(activeStage!==2)return false;
+  const e=forgeBoss();
+  const q=e?.phase==="cube"?e.cube?.last:null;
+  return q?.stage==="ofuda"||(q?.stage==="frenzy"&&q.move==="cluster");
+}
 function forgeLastBombMode(){
   const e=forgeBoss();
   return !!e&&e.phase==="cube"&&["mix","ofuda","frenzy"].includes(e.cube.last?.stage);
@@ -599,7 +813,7 @@ function forgeLastMix(e){
   }
 }
 function forgeLastRain(e,q){
-  const n=q.row++,phase=Math.min(1,q.t/FORGE_LAST_OFUDA);
+  const n=q.row++,phase=Math.min(1,q.t/shipEndurance(FORGE_LAST_OFUDA));
   // Alternating tilted curtains; the broader moving gaps leave a lane to route through.
   const dir=n%6<3?1:-1,angle=Math.PI/2+dir*(.22+.13*Math.sin(n*.46));
   const lane=320+Math.sin(n*.58)*162;
@@ -628,7 +842,8 @@ function forgeLastNext(e){
   }else if(next==="miss"){
     c.attack={kind:"miss",t:0,next:0,until:2.55,emitted:0,x:0,y:0};
   }else if(next==="cluster"){
-    q.next=.17;e.y=58;e.bodyVolley=0;
+    Object.assign(q,{next:.17,guideIndex:0,lessonLeft:0,guideHit:false,feedback:0,removed:0});
+    e.y=58;e.bodyVolley=0;
     playSfx("frenzy");
   }else{
     q.stage="down";e.y=floor.y-e.h;e.x=(WORLD.width-e.w)/2;
@@ -642,33 +857,37 @@ function updateForgeLast(e,dt){
   if(q.stage==="warning"){
     if(q.t>=1.65)forgeLastMix(e);
   }else if(q.stage==="mix"){
-    if(q.t>=FORGE_LAST_MIX){
+    if(q.t>=shipEndurance(FORGE_LAST_MIX)){
       forgeLastClear(e);q.stage="ofuda";q.t=0;q.next=.18;
       playSfx("chargeHigh");return;
     }
     updateForgeCubeHazards(e,dt);
-    if(q.t>=q.next&&q.t<8.2){
+    if(q.t>=q.next&&q.t<shipEndurance(FORGE_LAST_MIX)-1.8){
       if(!c.attack.emitted){c.attack.x=impactPlayerX();c.attack.y=player.y+player.h/2;}
       forgeCubeMissSpawn(c);q.next+=FORGE_MISS_INTERVAL*1.24;
     }
   }else if(q.stage==="ofuda"){
-    if(q.t>=FORGE_LAST_OFUDA){
+    if(q.t>=shipEndurance(FORGE_LAST_OFUDA)){
       q.stage="frenzy";playSfx("frenzy");forgeLastNext(e);return;
     }
-    if(q.t>=q.next&&q.t<FORGE_LAST_OFUDA-.20){
-      forgeLastRain(e,q);q.next+=.41-.17*Math.min(1,q.t/FORGE_LAST_OFUDA);
+    if(q.t>=q.next&&q.t<shipEndurance(FORGE_LAST_OFUDA)-.20){
+      forgeLastRain(e,q);q.next+=.41-.17*Math.min(1,q.t/shipEndurance(FORGE_LAST_OFUDA));
     }
   }else if(q.stage==="frenzy"){
+    const patternDt=dt/shipEndurance(1);
     if(q.move==="sweep"||q.move==="sweepOne"){
-      updateForgeSweep(e,dt);if(!e.duelSweep)forgeLastNext(e);
+      updateForgeSweep(e,patternDt);if(!e.duelSweep)forgeLastNext(e);
     }else if(q.move==="laser1"||q.move==="laser2"){
-      updateForgeLasers(e,dt);if(!e.duelLasers)forgeLastNext(e);
+      updateForgeLasers(e,patternDt);if(!e.duelLasers)forgeLastNext(e);
     }else if(q.move==="miss"){
-      updateForgeCubeHazards(e,dt);updateForgeCubeAttack(e,dt);
-      if(!c.attack||q.t>=4.65)forgeLastNext(e);
+      updateForgeCubeHazards(e,dt);updateForgeCubeAttack(e,patternDt);
+      if(!c.attack||q.t>=shipEndurance(4.65))forgeLastNext(e);
     }else if(q.move==="cluster"){
-      if(q.t>=q.next&&q.t<FORGE_LAST_CLUSTER){forgeCluster(e,true);q.next+=.36;}
-      if(q.t>=FORGE_LAST_CLUSTER+2.35)forgeLastNext(e);
+      if(q.t>=shipEndurance(FORGE_LAST_CLUSTER)-1e-6){forgeLastNext(e);return;}
+      if(q.t>=q.next&&q.t<shipEndurance(FORGE_LAST_CLUSTER)-FORGE_CLUSTER_TAIL){
+        forgeCluster(e,true);
+        q.next=q.t+.48-.12*(q.t/shipEndurance(FORGE_LAST_CLUSTER));
+      }
     }
   }else if(q.stage==="burst"&&q.t>=1.35&&player.hp>0){
     e.hp=0;finishEnemy(e);
@@ -677,12 +896,12 @@ function updateForgeLast(e,dt){
 function forgeLastImpact(e){
   const q=e.cube.last;
   if(q?.stage!=="down")return false;
-  q.finishes++;q.pulse=.53;
+  const need=shipRequirement(3);q.finishes++;q.pulse=.53;
   const x=impactCenter(e),y=e.y+e.h/2;
-  let color=["#ffe3a5","#f8c4ff","#ffffff"][q.finishes-1];
+  const color=q.finishes>=need?"#ffffff":q.finishes/need>=.5?"#f8c4ff":"#ffe3a5";
   impactRing(x,y,75+q.finishes*45,.72,color);triggerStompShake();
-  playSfx(q.finishes===1?"chargeLow":q.finishes===2?"chargeMid":"chargeHigh");
-  if(q.finishes===3){
+  playSfx(q.finishes===1?"chargeLow":q.finishes<need?"chargeMid":"chargeHigh");
+  if(q.finishes>=need){
     q.stage="burst";q.t=0;
     for(let i=0;i<120;i++)forgeShot(e,x,y,i*2.399,forgeCubeRand(109,438),"gap",0,forgeCubeRand(3,10),
       {forgeDot:true,forgeTint:forgeCubeColor(),impactLesson:true});
@@ -693,21 +912,51 @@ function forgeLastImpact(e){
 function forgeLastCue(e){
   const q=e.cube.last;
   if(q.stage==="warning")return ["⚠ WARNING ｜ 最終耐久",""];
-  if(q.stage==="mix")return ["最終耐久 ｜ 曲がる弾とチャクラム","あと "+Math.ceil(FORGE_LAST_MIX-q.t)+" 秒 ｜ 左クリック：ショット ／ B・X：ボム"];
-  if(q.stage==="ofuda")return ["最終耐久 ｜ 御札の雨","あと "+Math.ceil(FORGE_LAST_OFUDA-q.t)+" 秒"];
-  if(q.stage==="down")return ["炉心ダウン","衝撃波 "+q.finishes+" / 3"];
+  if(q.stage==="mix")return ["最終耐久 ｜ 曲がる弾とチャクラム","あと "+Math.ceil(shipEndurance(FORGE_LAST_MIX)-q.t)+" 秒 ｜ 左クリック：ショット ／ B・X：ボム"];
+  if(q.stage==="ofuda")return ["最終耐久 ｜ 御札の雨","あと "+Math.ceil(shipEndurance(FORGE_LAST_OFUDA)-q.t)+" 秒"];
+  if(q.stage==="down")return ["炉心ダウン","衝撃波 "+q.finishes+" / "+shipRequirement(3)];
   if(q.stage==="burst")return ["炉心解放",""];
   if(q.move.startsWith("sweep")){
     const p=e.duelSweep;
     return ["発狂 ｜ 高速横断弾",forgeSweepInstruction(p)];
   }
   if(q.move.startsWith("laser"))return ["発狂 ｜ 屈折レーザー "+(q.move==="laser1"?"1":"2")+" / 2","曲線で拡散 → 直線で収束"];
-  return [q.move==="miss"?"発狂 ｜ ミスディレクション":"発狂 ｜ 大輪の弾幕",""];
+  if(q.move==="cluster"){
+    const time=Math.max(0,Math.ceil(shipEndurance(FORGE_LAST_CLUSTER)-q.t));
+    const tip=q.lessonLeft>0
+      ?(q.guideHit?"衝撃波で大輪がほどけた！":"SLOW "+q.guideIndex+"/2 ｜ ジャンプ → "+controlLabel("dive")+" で急降下")
+      :q.feedback>0?"大輪を "+q.removed+" 個消去 ｜ 残りは円形に拡散":"";
+    return ["発狂 ｜ 大輪の弾幕　あと "+time+" 秒",tip];
+  }
+  return ["発狂 ｜ ミスディレクション",""];
+}
+function drawForgeClusterLessonArrows(q){
+  if(!(q.lessonLeft>0)||q.guideHit)return;
+  const reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const cx=player.x+player.w/2,cy=player.y+player.h/2;
+  const gap=player.w/2+23;
+  const bounce=reduced?0:7*(.5-.5*Math.cos((FORGE_CLUSTER_LESSON_TIME-q.lessonLeft)*9));
+  const y=Math.max(28,Math.min(floor.y-31,cy-16+bounce));
+  ctx.lineJoin="round";ctx.lineCap="round";
+  for(const x of [cx-gap,cx+gap]){
+    if(x<13||x>WORLD.width-13)continue;
+    ctx.beginPath();ctx.moveTo(x-8,y-15);ctx.lineTo(x+8,y-15);
+    ctx.lineTo(x+12,y-11);ctx.lineTo(x+12,y+4);ctx.lineTo(x,y+16);
+    ctx.lineTo(x-12,y+4);ctx.lineTo(x-12,y-11);ctx.closePath();
+    ctx.lineJoin="miter";ctx.fillStyle="#102736";ctx.fill();
+    ctx.lineWidth=4;ctx.strokeStyle="#10182b";ctx.stroke();
+    ctx.lineWidth=1.4;ctx.strokeStyle="#8ffff5";ctx.stroke();
+    ctx.beginPath();ctx.moveTo(x-3,y-8);ctx.lineTo(x-3,y+1);
+    ctx.lineTo(x-7,y+1);ctx.lineTo(x,y+9);ctx.lineTo(x+7,y+1);
+    ctx.lineTo(x+3,y+1);ctx.lineTo(x+3,y-8);
+    ctx.closePath();ctx.fillStyle="#ffe499";ctx.fill();
+  }
 }
 function drawForgeLastOverlay(e){
   const q=e.cube?.last;
   if(!q)return;
   ctx.save();
+  if(q.stage==="frenzy"&&q.move==="cluster")drawForgeClusterLessonArrows(q);
   if(q.stage==="warning"){
     const f=Math.sin(q.t*8)**2;
     ctx.fillStyle="rgba(126,24,56,"+(.15+.15*f)+")";ctx.fillRect(0,0,WORLD.width,floor.y);
@@ -716,7 +965,7 @@ function drawForgeLastOverlay(e){
   }
   if(q.finishes){
     const reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const brightness=q.stage==="burst"?Math.min(.97,.29+.24*q.pulse/.53+.65*q.t):.065*q.finishes+.22*q.pulse/.53;
+    const brightness=q.stage==="burst"?Math.min(.97,.29+.24*q.pulse/.53+.65*q.t):.195*q.finishes/shipRequirement(3)+.22*q.pulse/.53;
     ctx.fillStyle="rgba(255,247,220,"+(reduced?Math.min(.54,brightness):brightness)+")";
     ctx.fillRect(0,0,WORLD.width,WORLD.height);
     if(q.stage==="burst"){
@@ -1014,14 +1263,14 @@ function updateForgeBoss(e,dt){
 function forgeCue(e){
   if(e.phase==="cube")return forgeCubeCue(e);
   if(e.phase==="survival"){
-    if(e.survivalPart<=0)return ["第1形態：ご挨拶","本体と左右の発射口から、五方向の線弾幕。"];
+    if(e.survivalPart<=0)return ["第1形態：ご挨拶","五方向の弾列が現在位置を外して飛ぶ。最初は止まって、弾の隙間を見よう。"];
     if(forgeWallWindow(e))return ["防壁戦 "+e.forgeNext+" / "+FORGE_STORM_TIMES.length+" ｜ 壁 "+e.forgeWalls.length+"枚",
       "金色弾を撃つと、その波専用の防壁が出る。"];
     return ["ラスト10秒：気合避け","小弾の輪に大きな輪が混ざる。輪と輪の間を抜ける。"];
   }
   if(e.phase==="warning")return ["第2形態：装甲起動","金色弾を撃って防壁を作り、弾幕を追尾弾として返す。"];
   if(forgeIsOpen(e))return ["コア露出 ｜ 残り "+e.coreLeft+" ダメージ","地上のコアに踏みつけ・ショット・盾が通る。"];
-  return ["弾アーマー "+e.armorLeft+" / "+FORGE_ARMOR_MAX,e.duelSweep?forgeSweepInstruction(e.duelSweep):"ショットか防壁の追尾反撃で装甲を削る。"];
+  return ["弾アーマー "+e.armorLeft+" / "+shipRequirement(FORGE_ARMOR_MAX),e.duelSweep?forgeSweepInstruction(e.duelSweep):"ショットか防壁の追尾反撃で装甲を削る。"];
 }
 function drawForgeDefense(e){
   const t=e.survivalClock-FORGE_OPENING;
@@ -1131,7 +1380,7 @@ function drawForgeBoss(e){
 }
 function drawForgeHud(e){
   if(!e)return;
-  const [head,tip]=forgeCue(e),frenzy=e.phase==="survival"&&e.survive<=FORGE_FRENZY;
+  const [head,tip]=forgeCue(e),frenzy=e.phase==="survival"&&e.survive<=shipEndurance(FORGE_FRENZY);
   ctx.save();ctx.textAlign="center";
   ctx.fillStyle="#0d172aec";ctx.fillRect(132,12,376,52);
   ctx.strokeStyle=frenzy||e.phase==="warning"?"#ff8eb9":"#7ddbd9";ctx.strokeRect(132.5,12.5,375,51);
@@ -1139,6 +1388,7 @@ function drawForgeHud(e){
   const timer=e.phase==="survival"?"  "+Math.ceil(e.survive)+"s":"";
   ctx.fillText(head+timer,320,34);
   ctx.font="11px system-ui";ctx.fillStyle="#d2e8ec";
+  if(forgeFinalCluster(e)?.lessonLeft>0){ctx.fillStyle="#ffe49a";ctx.font="bold 12px system-ui";}
   ctx.fillText(tip,320,52,352);
   if(e.phase==="cube"){
     const bar=346/e.maxHp,c=e.cube;

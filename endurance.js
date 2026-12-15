@@ -17,7 +17,7 @@ function initEnduranceBoss(enemy) {
   enemy.x = WORLD.width / 2 - enemy.w / 2;
   enemy.y = 51;
   enemy.vx = 0;
-  enemy.surviveTime = ENDURANCE_TIME;
+  enemy.surviveTime = shipEndurance(ENDURANCE_TIME);
   enemy.waveTimer = 0.9;
   enemy.waveIndex = 0;
   enemy.aimPhase = 0;
@@ -28,7 +28,7 @@ function enduranceBoss() {
   return enemies.find(e => e.alive && e.type === "enduranceBoss");
 }
 
-function endurancePlayerHitbox(size = ENDURANCE_HIT_SIZE) {
+function endurancePlayerHitbox(size = forgeTightPlayerHitbox() ? FORGE_TIGHT_HIT_SIZE : ENDURANCE_HIT_SIZE) {
   return { x: player.x + (player.w - size) / 2, y: player.y + (player.h - size) / 2, w: size, h: size };
 }
 
@@ -49,12 +49,12 @@ function danmakuPortals(frenzy) {
 }
 
 function phaseForEndurance(timeLeft) {
-  const normalSpan = ENDURANCE_TIME - ENDURANCE_FRENZY;
-  if (timeLeft > ENDURANCE_FRENZY + 1e-9) {
-    return Math.floor((ENDURANCE_TIME - timeLeft + 1e-9) / AIM_PHASE_TIME);
+  const normalSpan = shipEndurance(ENDURANCE_TIME) - shipEndurance(ENDURANCE_FRENZY);
+  if (timeLeft > shipEndurance(ENDURANCE_FRENZY) + 1e-9) {
+    return Math.floor((shipEndurance(ENDURANCE_TIME) - timeLeft + 1e-9) / AIM_PHASE_TIME);
   }
   return Math.ceil(normalSpan / AIM_PHASE_TIME) +
-    Math.floor((ENDURANCE_FRENZY - timeLeft + 1e-9) / AIM_FRENZY_PHASE_TIME);
+    Math.floor((shipEndurance(ENDURANCE_FRENZY) - timeLeft + 1e-9) / AIM_FRENZY_PHASE_TIME);
 }
 
 function fireEnduranceWave(enemy, frenzy) {
@@ -95,11 +95,11 @@ function updateEnduranceBoss(enemy, dt) {
   enemy.surviveTime = Math.max(0, before - dt);
   if (enemy.surviveTime < 1e-9) enemy.surviveTime = 0;
   if (!enemy.surviveTime) return;
-  const frenzy = enemy.surviveTime <= ENDURANCE_FRENZY + 1e-9;
-  const elapsed = ENDURANCE_TIME - enemy.surviveTime;
+  const frenzy = enemy.surviveTime <= shipEndurance(ENDURANCE_FRENZY) + 1e-9;
+  const elapsed = shipEndurance(ENDURANCE_TIME) - enemy.surviveTime;
 
   // 中央寄りをゆったり移動。終盤は振幅よりテンポを上げる。
-  const phase = elapsed * 0.86 + Math.max(0, ENDURANCE_FRENZY - enemy.surviveTime) * 0.53;
+  const phase = elapsed * 0.86 + Math.max(0, shipEndurance(ENDURANCE_FRENZY) - enemy.surviveTime) * 0.53;
   enemy.x = WORLD.width / 2 - enemy.w / 2 + Math.sin(phase) * 152;
   enemy.y = 51 + Math.sin(phase * 1.68) * 13;
 
@@ -109,7 +109,7 @@ function updateEnduranceBoss(enemy, dt) {
     enemy.bodyAimed = nextPhase % 2 === 0;
   }
   enemy.waveTimer -= dt;
-  if (before > ENDURANCE_FRENZY + 1e-9 && frenzy) enemy.waveTimer = 0;
+  if (before > shipEndurance(ENDURANCE_FRENZY) + 1e-9 && frenzy) enemy.waveTimer = 0;
   if (enemy.waveTimer <= 1e-9) {
     fireEnduranceWave(enemy, frenzy);
     enemy.waveTimer += frenzy ? ENDURANCE_FRENZY_WAVE : ENDURANCE_WAVE;
@@ -155,9 +155,9 @@ function drawEndurancePortals(frenzy,clock,aimed){
 }
 
 function drawEnduranceBoss(e) {
-  const frenzy = e.surviveTime <= ENDURANCE_FRENZY + 1e-9;
+  const frenzy = e.surviveTime <= shipEndurance(ENDURANCE_FRENZY) + 1e-9;
   const x = e.x + e.w / 2, y = e.y + e.h / 2;
-  const clock = ENDURANCE_TIME - e.surviveTime;
+  const clock = shipEndurance(ENDURANCE_TIME) - e.surviveTime;
   const tone = e.bodyAimed ? DANMAKU.aim.color : DANMAKU.gap.color;
   drawEndurancePortals(frenzy,clock,!e.bodyAimed);
   ctx.save();
@@ -186,21 +186,41 @@ function drawEnduranceBoss(e) {
 }
 
 function drawEnduranceHitbox() {
-  if (!enduranceBoss() && !finalHasDanmaku() && !forgeBoss()) return;
+  const forge = forgeBoss();
+  if (!enduranceBoss() && !finalHasDanmaku() && !forge) return;
   const h = endurancePlayerHitbox();
+  const tight = h.w === FORGE_TIGHT_HIT_SIZE;
   ctx.save();
+  if (tight && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    // Only the outline animates; the collision box is already at its final size.
+    const t = Math.min(1, Math.max(0, forge.cube.last.t / .42));
+    if (t < 1) {
+      const size = h.w + (ENDURANCE_HIT_SIZE + 6 - h.w) * (1 - t) ** 2;
+      const x = h.x + (h.w - size) / 2, y = h.y + (h.h - size) / 2;
+      ctx.globalAlpha = 1 - t * t;
+      ctx.strokeStyle = "#153343";
+      ctx.lineWidth = 3.5;
+      ctx.strokeRect(x, y, size, size);
+      ctx.strokeStyle = "#96fff5";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(x, y, size, size);
+      ctx.globalAlpha = 1;
+    }
+  }
   ctx.fillStyle = "#fff8ec";
-  ctx.strokeStyle = "#44223b";
-  ctx.lineWidth = 2;
   ctx.fillRect(h.x, h.y, h.w, h.h);
-  ctx.strokeRect(h.x, h.y, h.w, h.h);
+  if (!tight) {
+    ctx.strokeStyle = "#44223b";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(h.x, h.y, h.w, h.h);
+  }
   ctx.restore();
 }
 
 function drawEnduranceHud() {
   const e = enduranceBoss();
   if (!e) return;
-  const frenzy = e.surviveTime <= ENDURANCE_FRENZY + 1e-9;
+  const frenzy = e.surviveTime <= shipEndurance(ENDURANCE_FRENZY) + 1e-9;
   const tone = frenzy ? "#ff80b5" : "#a5b4fc";
   const cx = WORLD.width / 2;
   ctx.save();
@@ -210,7 +230,7 @@ function drawEnduranceHud() {
   ctx.textAlign = "center";
   ctx.font = "bold 17px monospace";
   ctx.fillText((frenzy ? "発狂 " : "耐久 ") + e.surviveTime.toFixed(1) + " 秒", cx, 28);
-  ctx.fillRect(cx - 84, 35, 168 * e.surviveTime / ENDURANCE_TIME, 3);
+  ctx.fillRect(cx - 84, 35, 168 * e.surviveTime / shipEndurance(ENDURANCE_TIME), 3);
   ctx.fillStyle = "#dbeafe";
   ctx.font = "10px sans-serif";
   ctx.fillText(e.bodyAimed ? "本体：桃・狙い　左右：水色・外し" : "本体：水色・外し　左右：桃・狙い", cx, 46);

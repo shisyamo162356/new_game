@@ -25,10 +25,13 @@ function firePlayerShot() {
   if (gameState !== "play" || (inBombPhase() && !forgeWallShotMode() && !forgeLastBombMode()) || move==="warning" || move?.startsWith("finish") || player.hp <= 0 ||
       isPetrified(player) || shotCooldown > 1e-9) return false;
   const cx = player.x + player.w / 2, cy = player.y + player.h / 2;
-  const a = mouse.active && Math.hypot(mouse.x - cx, mouse.y - cy) > 1
+  const a = controls.aim() ?? (mouse.active && Math.hypot(mouse.x - cx, mouse.y - cy) > 1
     ? Math.atan2(mouse.y - cy, mouse.x - cx)
-    : (player.facing < 0 ? Math.PI : 0);
-  bullets.push(createBullet(cx + Math.cos(a) * 28, cy + Math.sin(a) * 28, a, {speed: SHOT_SPEED}));
+    : (player.facing < 0 ? Math.PI : 0));
+  if(shipIs("parry"))return false;
+  if(shipFire(a))return true;
+  const offsets=shipIs("standard")&&shipMilestone("lv10")?[-7,7]:[0];
+  for(const n of offsets)bullets.push(createBullet(cx+Math.cos(a)*28-Math.sin(a)*n,cy+Math.sin(a)*28+Math.cos(a)*n,a,{speed:SHOT_SPEED}));
   shotCooldown = SHOT_INTERVAL;
   playSfx("shot");
   return true;
@@ -141,11 +144,12 @@ function healBulletOwner(b, lostHp) {
     ? (b.ownerId === PLAYER_ID ? player : null)
     : enemies.find((enemy) => enemy.id === b.ownerId && enemy.alive);
   if (!actor || actor.hp <= 0) return;
-  const limit = actor === player ? MAX_HP : actor.maxHp;
+  const limit = actor === player ? shipMaxHp() : actor.maxHp;
   const restored = Math.min(lostHp, limit - actor.hp);
   if (restored <= 0) return;
   actor.hp += restored;
   createHealEffect(actor.x + actor.w / 2, actor.y + actor.h / 2, restored);
+  if(actor===player)playMenuCue("siphon");
 }
 
 // trueなら反射。以後の判定は次のフレームに回して二重判定を防ぐ。
@@ -153,6 +157,7 @@ function collideBullet(b) {
   if(activeStage===2&&forgeInterceptBullet(b))return !!b.forgeReturn&&b.alive;
   if(activeStage===2&&impactInterceptBellBullet(b))return false;
   if(b.impactLesson)return false;
+  if(shipMirrorShot(b))return false;
   if (b.owner === "enemy") {
     if (isBombActive() && !b.forgeKey && activeShields.some(orb => aabb(b, orb.sweep || orb))) {
       b.alive = false;
@@ -169,10 +174,13 @@ function collideBullet(b) {
         return true;
       }
     }
-    if (b.forgeKey || player.hp <= 0 || !aabb(b, b.forgeOfuda ? endurancePlayerHitbox(8) : b.danmaku ? endurancePlayerHitbox() : player)) return false;
+    if(b.forgeKey||player.hp<=0)return false;
+    const body=b.forgeOfuda||b.danmaku?endurancePlayerHitbox():player;
+    if(!aabb(b,body))return shipParryCatch(b,body)&&b.alive&&b.owner==="player";
+    if(shipIncoming(b))return b.alive&&b.owner==="player";
     b.alive = false;
     if (b.type === "petrify") applyPetrify(player);
-    else healBulletOwner(b, damagePlayer(b.damage));
+    else healBulletOwner(b, damagePlayer(b.damage,true));
     return false;
   }
 
@@ -184,7 +192,7 @@ function collideBullet(b) {
   for (const enemy of enemies) {
     if (!enemy.alive || !aabb(b, enemy) ||
         (b.lastEnemy > 0 && b.lastEnemyId === enemy.id)) continue;
-    if(enemy.type.startsWith("impact")&&!impactHitboxOpen(enemy))continue;
+    if(enemy.type.startsWith("impact")&&!impactHitboxOpen(enemy)&&!(b.shipHoming&&!b.wasHostile&&impactHomingPierces(enemy)))continue;
     if (enemy.type==="finalBoss"){
       if(finalIsSurvival(enemy)||enemy.move.startsWith("finish"))continue;
       b.alive=false;
@@ -195,7 +203,7 @@ function collideBullet(b) {
       b.alive = false;
       break;
     }
-    if (resistanceOf(enemy).blocks === "bullet") {
+    if (resistanceOf(enemy).blocks === "bullet" && !(b.shipHoming&&!b.wasHostile&&!isGimmickBoss(enemy))) {
       reflectFromEnemy(b, enemy);
       return true;
     }
@@ -204,7 +212,7 @@ function collideBullet(b) {
     if (b.type === "petrify") {
       if ((!isGimmickBoss(enemy) || canDamageEnemy(enemy, b.returnedByShield ? "reflected" : "bullet")) && applyPetrify(enemy)) createHitEffect(b.x + b.w / 2, b.y + b.h / 2);
     } else {
-      const lost = damageEnemy(enemy, b.damage, b.returnedByShield ? "reflected" : "bullet");
+      const lost = damageEnemy(enemy, b.damage, b.returnedByShield ? "reflected" : "bullet",b.shipHoming&&!b.wasHostile);
       if (lost > 0) {
         const hitX = (Math.max(b.x, enemy.x) + Math.min(b.x + b.w, enemy.x + enemy.w)) / 2;
         const hitY = (Math.max(b.y, enemy.y) + Math.min(b.y + b.h, enemy.y + enemy.h)) / 2;
@@ -234,10 +242,10 @@ function bounceAtWalls(b) {
   b.y = Math.max(0, Math.min(maxY, b.y));
 }
 
-function updateBullets(dt) {
-  shotCooldown = Math.max(0, shotCooldown - dt);
+function updateBullets(dt,realDt=dt) {
+  shotCooldown = shipIs("shooter")?Math.max(-.033,shotCooldown-realDt):Math.max(0,shotCooldown-realDt);
   for (const b of [...bullets]) {
-    if (!b.alive) continue;
+    if (!b.alive||!shipBulletStep(b,dt)) continue;
     if(b.forgeReturn){updateForgeReturn(b,dt);if(!b.alive)continue;}
     const speed = Math.hypot(b.vx, b.vy);
     const edge=b.forgeWideEntry?187:b.forgeDot?96:BULLET_EDGE_MARGIN;
@@ -330,6 +338,14 @@ function drawBullets() {
       ctx.beginPath();ctx.moveTo(0,-13);ctx.lineTo(13,0);ctx.lineTo(0,13);ctx.lineTo(-13,0);ctx.closePath();ctx.fill();ctx.stroke();
       ctx.shadowBlur=0;ctx.strokeStyle="#d48b35";ctx.beginPath();ctx.arc(0,0,17,0,Math.PI*2);ctx.stroke();
       ctx.fillStyle="#643e26";ctx.textAlign="center";ctx.font="bold 16px system-ui";ctx.fillText(b.forgeKeyMark||"撃",0,5.5);ctx.restore();
+    }else if(b.shipHoming&&!b.wasHostile){
+      ctx.fillStyle="#bba7ff9e";ctx.beginPath();ctx.arc(x,y,4.4,0,2*Math.PI);ctx.fill();
+      ctx.strokeStyle="#eadeff99";ctx.lineWidth=1;ctx.stroke();
+    }else if(b.shipSeed){
+      ctx.strokeStyle="#a1f3be";ctx.lineWidth=1.3;ctx.beginPath();ctx.arc(x,y,6+(1-b.seedTime/SHIP_BEGINNER_POP)*5,0,2*Math.PI);ctx.stroke();
+      ctx.fillStyle="#d4ffb8";ctx.fillRect(x-2,y-2,4,4);
+    }else if(b.shipBloom&&!b.wasHostile){
+      ctx.fillStyle="#a4eeb9";ctx.beginPath();ctx.arc(x,y,3.4,0,2*Math.PI);ctx.fill();
     }else if(b.forgeDot){
       ctx.fillStyle=b.forgeTint||(b.danmaku==="aim"?"#ff8db6":"#81edff");
       ctx.beginPath();ctx.arc(x,y,b.w*.58,0,Math.PI*2);ctx.fill();

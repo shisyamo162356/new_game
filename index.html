@@ -2,16 +2,19 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/png" href="./app-icon-192.png">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>踏破 II | STOMP RUSH 2</title>
   <link rel="stylesheet" href="arena.css">
-  <link rel="stylesheet" href="campaign.css">
+  <link rel="stylesheet" href="campaign.css?v=boot-1">
 </head>
-<body>
-<main class="cabinet" data-state="title">
+<body data-boot="pending">
+<div id="bootGate"><button id="bootStart" type="button" autofocus>ゲームを始める</button></div>
+<main class="cabinet" data-state="title" inert>
   <header class="mast">
     <div class="brand"><span class="brand-mark" aria-hidden="true">▾</span><span><span class="kicker">DUEL SYSTEM / 02</span><b>踏破<span class="edition"> II</span> <small>STOMP RUSH</small></b></span></div>
-    <div class="mast-tools"><span id="developerBadge" class="developer-badge" hidden>DEV / 保存なし</span><button id="audioToggle" type="button" aria-pressed="true">♪ 音 ON</button></div>
+    <div class="mast-tools"><span id="developerBadge" class="developer-badge" hidden>DEV / 保存なし</span><button id="audioToggle" type="button" aria-pressed="false">♪ 音を鳴らす</button></div>
   </header>
   <section id="campaignDeck" class="campaign-deck" data-current="home" aria-label="メインメニュー">
     <section class="front" data-screen="home">
@@ -20,23 +23,65 @@
         <h1 tabindex="-1">踏破<span> II</span></h1>
         <p class="front-en">STOMP RUSH</p>
         <p>踏む。守る。撃つ。<br>次の一手で、連戦を突破せよ。</p>
+        <small id="titleAudioStatus" role="status"></small>
       </div>
       <div class="front-art" aria-hidden="true">
         <div class="orbit-art"></div><div class="fighter-art"><i></i><i></i></div><div class="rival-art"><i></i><i></i></div><div class="shield-art"></div>
       </div>
+      <div class="front-controls">
       <nav class="front-nav" aria-label="タイトルメニュー">
         <button data-route="stages"><span>01 / CAMPAIGN</span><b>ステージ選択</b><i>↗</i></button>
         <button data-route="shop"><span>02 / EXCHANGE</span><b>ショップ</b><i>↗</i></button>
         <button data-route="wardrobe"><span>03 / LOCKER</span><b>更衣室</b><i>↗</i></button>
         <button data-route="options"><span>04 / SETTINGS</span><b>オプション</b><i>↗</i></button>
       </nav>
+        <button class="growth-pickup" type="button" data-route="growthNews">
+          <span class="growth-badge" aria-hidden="true"><span>XP</span></span>
+          <span class="growth-copy"><small>NEW / 育成アップデート</small><b>機体は、戦うほど強くなる。</b><span>撃破でXPを獲得。Lv5・Lv10で固有強化を解放</span></span>
+          <span class="growth-link">詳細 <span aria-hidden="true">↗</span></span>
+        </button>
+      </div>
+    </section>
+    <section class="deck-page growth-news" data-screen="growthNews" hidden>
+      <div class="deck-heading"><div><span class="eyebrow">UPDATE / FIGHTER GROWTH</span><h2 tabindex="-1">機体育成アップデート</h2></div><button type="button" data-route="home">← タイトル</button></div>
+      <p class="growth-intro">勝っても、負けても。今回倒した敵の経験値が、出撃した機体にたまる。</p>
+      <div class="growth-facts" aria-label="育成の仕組み">
+        <article><span class="eyebrow">01 / XP</span><h3>撃破XPは敗北しても持ち帰り</h3><p>ステージクリアで追加XP。開発者モードでは獲得しません。</p></article>
+        <article><span class="eyebrow">02 / MAX Lv10</span><h3>1レベルごとに最大HP ＋0.25</h3><p>Lv2からHPが増加。Lv5・Lv10で機体ごとの強化を解放。</p></article>
+        <article><span class="eyebrow">03 / OPTIONAL</span><h3>強化は個別にON / OFF</h3><p>更衣室の「機体設定」で育成状況を確認できる。強化なしでも出撃OK。</p></article>
+      </div>
+      <h3 class="growth-subhead">4機それぞれの解放効果</h3>
+      <div class="growth-unlocks">
+        <article><h4>スタンダード型</h4><p><b>Lv5</b> 回転盾2枚</p><p><b>Lv10</b> ショット2発同時</p></article>
+        <article><h4>弾幕シューター型</h4><p><b>Lv5</b> オプション3機／毎秒15発</p><p><b>Lv10</b> オプション4機／毎秒20発</p><small>初期：オプション2機／毎秒10発</small></article>
+        <article><h4>変則型</h4><p><b>Lv5</b> パリィ範囲拡大</p><p><b>Lv10</b> パリィ受付時間が延長</p></article>
+        <article><h4>初心者寄り添い型</h4><p><b>Lv5</b> 火力25％ → 50％</p><p><b>Lv10</b> 被弾取り消し率20％ → 50％</p></article>
+      </div>
+      <div class="growth-actions"><button type="button" data-route="wardMachines">更衣室 → 機体設定 ↗</button></div>
     </section>
     <section class="deck-page" data-screen="stages" hidden>
       <div class="deck-heading"><div><span class="eyebrow">01 / CAMPAIGN</span><h2 tabindex="-1">ステージ選択</h2></div><button data-route="home" aria-label="タイトルに戻る">← タイトル</button></div>
       <div class="stage-nav"><p id="stageProgress">解放 1 / 5</p><div><button id="stagePrev" type="button" aria-label="左のステージへ">←</button> <button id="stageNext" type="button" aria-label="右のステージへ">→</button></div></div>
       <div id="stageRail" class="stage-rail" tabindex="0" role="region" aria-label="ステージ一覧・左右スクロール"></div>
+      <button type="button" data-route="replays">▶ クリアリプレイ</button>
       <p id="saveNote" class="save-note" role="status"></p>
       <div class="difficulty-line"><div id="difficulty" class="difficulty" aria-label="難易度・全回復回数"><span>全回復枠</span><button type="button" data-level="easy">イージー <b>10</b></button><button type="button" data-level="normal" aria-pressed="true">ノーマル <b>05</b></button><button type="button" data-level="hard">ハード <b>02</b></button></div></div>
+    </section>
+    <section class="deck-page" data-screen="replays" hidden>
+      <div class="deck-heading"><div><span class="eyebrow">ARCHIVE / CLEAR REPLAY</span><h2 tabindex="-1">クリアリプレイ</h2></div><button type="button" data-route="stages">← ステージ選択</button></div>
+      <p id="replayArchiveStatus" class="deck-note" role="status"></p>
+      <div id="replayList" class="replay-list"></div>
+      <video id="replayVideo" controls playsinline preload="metadata" aria-label="クリアリプレイ動画" hidden></video>
+      <a id="replayDownload" download hidden>動画をダウンロード ↗</a>
+    </section>
+    <section class="deck-page" data-screen="ships" hidden>
+      <div class="deck-heading"><div><span id="shipDestination" class="eyebrow"></span><h2 tabindex="-1">自機選択</h2></div><button type="button" data-route="stages">← ステージ選択</button></div>
+      <div class="ship-picker">
+        <div id="shipPreview" aria-hidden="true" class="ship-preview"></div>
+        <div class="ship-description" aria-live="polite" aria-atomic="true"><span class="eyebrow" id="shipClass"></span><h3 id="shipName"></h3><p id="shipInfo"></p><dl id="shipDetails" class="ship-details"><div><dt>固有の強み</dt><dd id="shipStrength"></dd></div><div><dt>使い方</dt><dd id="shipHow"></dd></div><div><dt>注意点</dt><dd id="shipTradeoff"></dd></div></dl></div>
+        <div class="ship-rail-controls"><button id="shipPrev" type="button" aria-label="前の機体">←</button><div id="shipRail" class="ship-rail" role="group" aria-label="機体一覧"></div><button id="shipNext" type="button" aria-label="次の機体">→</button></div>
+        <div class="ship-footer"><small>← / → で選択・Enter で出撃</small><button id="launchShip" type="button">この機体で出撃 ↗</button></div>
+      </div>
     </section>
     <section class="deck-page" data-screen="shop" hidden>
       <div class="deck-heading"><div><span class="eyebrow">02 / EXCHANGE</span><h2 tabindex="-1">ショップ</h2></div><button data-route="home">← タイトル</button></div>
@@ -49,6 +94,14 @@
     </section>
     <section class="deck-page" data-screen="wardrobe" hidden>
       <div class="deck-heading"><div><span class="eyebrow">03 / LOCKER</span><h2 tabindex="-1">更衣室</h2></div><button type="button" data-route="home">← タイトル</button></div>
+      <nav class="ward-room-nav" aria-label="更衣室の区分">
+        <button type="button" data-route="wardAppearance"><small>01 / APPEARANCE</small><b>見た目</b><span>頭・顔・背中のアクセサリー</span></button>
+        <button type="button" data-route="wardSkills"><small>02 / SKILLS</small><b>スキル</b><span>購入済みのスキルを装着</span></button>
+        <button type="button" data-route="wardMachines"><small>03 / MACHINES</small><b>機体設定</b><span>Lv・XPの確認 / 機体強化の切り替え</span></button>
+      </nav>
+    </section>
+    <section class="deck-page" data-screen="wardAppearance" hidden>
+      <div class="deck-heading"><div><span class="eyebrow">LOCKER / APPEARANCE</span><h2 tabindex="-1">見た目</h2></div><button type="button" data-route="wardrobe">← 更衣室</button></div>
       <div class="ward-layout">
         <figure class="ward-preview">
           <span class="eyebrow">FIGHTER / 装着プレビュー</span>
@@ -59,21 +112,30 @@
           <div class="ward-shop-head"><h3>アクセサリー</h3><button type="button" data-route="shop">ショップへ ↗</button></div>
           <p>見た目だけ変わります。頭・顔・背中に1つずつ装着できます。</p>
           <div id="wardrobeAccessories" class="ward-items"></div>
-          <h3 class="ward-section-label">スキル <small>STAGE 02</small></h3>
-          <p>購入したスキルは個別にON/OFFできます。複数装着OK。</p>
-          <div id="wardrobeSkills" class="ward-items"></div>
         </div>
       </div>
       <p id="wardrobeStatus" class="deck-note" tabindex="-1" role="status"></p>
     </section>
+    <section class="deck-page" data-screen="wardSkills" hidden>
+      <div class="deck-heading"><div><span class="eyebrow">LOCKER / SKILLS</span><h2 tabindex="-1">スキル</h2></div><button type="button" data-route="wardrobe">← 更衣室</button></div>
+      <div class="ward-controls"><div class="ward-shop-head"><h3>装着スキル <small>STAGE 02</small></h3><button type="button" data-route="shop">ショップへ ↗</button></div>
+      <p>購入したスキルを個別にON/OFFできます。複数装着OK。</p><div id="wardrobeSkills" class="ward-items"></div></div>
+      <p id="wardSkillsStatus" class="deck-note" tabindex="-1" role="status"></p>
+    </section>
+    <section class="deck-page" data-screen="wardMachines" hidden>
+      <div class="deck-heading"><div><span class="eyebrow">LOCKER / MACHINES</span><h2 tabindex="-1">機体設定</h2></div><button type="button" data-route="wardrobe">← 更衣室</button></div>
+      <p class="machine-note">4機の成長状況を確認し、解放した効果を個別に切り替えられます。開発者モードではXPを獲得しません。</p>
+      <div id="wardMachines" class="ward-machine-grid"></div>
+      <p id="wardMachinesStatus" class="deck-note" role="status"></p>
+    </section>
     <section class="deck-page" data-screen="options" hidden>
       <div class="deck-heading"><div><span class="eyebrow">04 / SETTINGS</span><h2 tabindex="-1">オプション</h2></div><button data-route="home">← タイトル</button></div>
       <div class="volume-grid">
-        <label><b>BGM</b><output id="bgmValue" for="bgmVolume">26%</output><input type="range" id="bgmVolume" min="0" max="100" step="1" value="26"><small>対戦中の楽曲</small></label>
-        <label><b>SE</b><output id="seValue" for="seVolume">100%</output><input type="range" id="seVolume" min="0" max="100" step="1" value="100"><small>ショット・盾・レーザーなどの効果音</small></label>
+        <label><b>BGM</b><output id="bgmValue" for="bgmVolume">26%</output><input type="range" id="bgmVolume" min="0" max="100" step="1" value="26"><small>タイトル・対戦中の楽曲</small></label>
+        <label><b>SE</b><output id="seValue" for="seVolume">100%</output><input type="range" id="seVolume" min="0" max="100" step="1" value="100"><small>メニュー・回復・ショットなどの効果音</small></label>
       </div>
       <button id="soundSample" type="button">♪ SEを試聴</button>
-      <div class="entry-list"><button data-route="controls">操作説明 <span>↗</span></button><button data-route="enemies">敵紹介 <span>↗</span></button><button id="developerEntry" data-route="developer" hidden>開発者モード設定 <span>↗</span></button></div>
+      <div class="entry-list"><button data-route="input">操作設定・キーコンフィグ <span>↗</span></button><button data-route="controls">操作説明 <span>↗</span></button><button data-route="enemies">敵紹介 <span>↗</span></button><button id="developerEntry" data-route="developer" hidden>開発者モード設定 <span>↗</span></button></div>
     </section>
     <section class="deck-page" data-screen="developer" hidden>
       <div class="deck-heading"><div><span class="eyebrow">INTERNAL / TEST MODE</span><h2 tabindex="-1">開発者モード設定</h2></div><button data-route="options">← オプション</button></div>
@@ -83,30 +145,43 @@
       </form>
       <div id="developerSwitchPanel" class="developer-panel" hidden>
         <label class="developer-switch"><input type="checkbox" id="developerEnabled"> 開発者モードを有効にする</label>
-        <p>条件・コインを消費せず利用可能な項目をテストできます。このモードで開始した対戦は、クリア記録・コインを保存しません。</p>
+        <p>アイテムと全機体のLv10強化を試せます。XP・クリア記録・コイン・試遊の機体設定は保存しません。</p>
       </div>
       <p id="developerStatus" class="save-note" role="status"></p>
+    </section>
+    <section class="deck-page" data-screen="input" hidden>
+      <div class="deck-heading"><div><span class="eyebrow">SETTINGS / INPUT</span><h2 tabindex="-1">操作設定・キーコンフィグ</h2></div><button type="button" data-route="options">← オプション</button></div>
+      <div class="input-settings">
+        <label for="focusMode">低速移動の方式 <select id="focusMode"><option value="hold">押している間だけ</option><option value="toggle">押すたびに切り替え</option></select></label>
+        <p id="padStatus" class="save-note"></p>
+        <p>左スティックで移動、右スティックで照準。メニューは十字キーで移動、A / ×で決定、B / ○で戻る。マウス操作は固定で使えます。</p>
+        <div class="input-binding-head"><b>操作</b><b>キーボード</b><b>コントローラー</b></div>
+        <div id="inputBindings" class="input-bindings"></div>
+        <div class="input-setting-footer"><button type="button" id="resetInputs">初期設定に戻す</button><span id="inputStatus" role="status"></span></div>
+      </div>
     </section>
     <section class="deck-page" data-screen="controls" hidden>
       <div class="deck-heading"><div><span class="eyebrow">MANUAL / CONTROLS</span><h2 tabindex="-1">操作説明</h2></div><button data-route="options">← オプション</button></div>
       <div class="archive-grid key-manual">
-        <article><kbd>A</kbd> <kbd>D</kbd> <kbd>←</kbd> <kbd>→</kbd><h3>左右に移動</h3><p>相手の攻撃を避けながら間合いを調整。</p></article>
-        <article><kbd>W</kbd> <kbd>↑</kbd> <kbd>Space</kbd><h3>2段ジャンプ</h3><p>上から落ちて踏む。盾が邪魔ならEでしまう。</p></article>
-        <article><kbd>S</kbd> <kbd>↓</kbd><h3>急降下</h3><p>空中から素早く降りる。STAGE 02では床への着地で衝撃波が走る。</p></article>
-        <article><kbd>E</kbd><h3>盾を出す・しまう</h3><p>回転盾を敵に当てる。相手の弾は盾で反射できる。</p></article>
-        <article><kbd>左クリック</kbd> <kbd>B</kbd> <kbd>X</kbd><h3>ショット／ボム</h3><p>普段は照準に撃つ。耐久フェーズ中だけボムに切り替わる。</p></article>
-        <article><kbd>右クリック</kbd> <kbd>P</kbd><h3>全回復／一時停止</h3><p>回復回数は難易度で変わる。Pをもう一度押すと再開。</p></article>
+        <article><kbd data-input-label="move">A / D・← / →</kbd><h3>左右に移動</h3><p>相手の攻撃を避けながら間合いを調整。</p></article>
+        <article><kbd data-input-label="jump">W / ↑ / Space</kbd><h3>2段ジャンプ</h3><p>上から落ちて踏む。盾が邪魔ならしまってから踏もう。</p></article>
+        <article><kbd data-input-label="dive">S / ↓</kbd><h3>急降下</h3><p>空中から素早く降りる。STAGE 02では床への着地で衝撃波が走る。小技：ジャンプと急降下の同時押しで、低い位置からすぐ弱い衝撃波を出せる。</p></article>
+        <article><kbd data-input-label="guard">E</kbd><h3>盾を出す・しまう</h3><p>回転盾を敵に当てる。相手の弾は盾で反射できる。</p></article>
+        <article><kbd data-input-label="shot">左クリック / J ｜ ボム B / X</kbd><h3>ショット／ボム</h3><p>普段は左クリックでショット。耐久中は原則ボム。STAGE 02でショットも必要な耐久では、射撃とボムは別操作。</p></article>
+        <article><kbd data-input-label="heal">右クリック / R ｜ 停止 P</kbd><h3>全回復／一時停止</h3><p>回復回数は難易度で変わる。ポーズ操作をもう一度押すと再開。</p></article>
+        <article><kbd data-input-label="skip">K</kbd><h3>チュートリアルをスキップ</h3><p>各ステージの練習中だけ有効。次のラウンドへ進む。</p></article>
+        <article><kbd data-input-label="focus">Shift</kbd><h3>低速移動</h3><p>横移動だけを遅くして、弾のすき間を抜ける。操作設定で押しっぱなし／トグルを選べます。</p></article>
         <article><b class="orange">Ⅱ 橙</b> / <b class="cyan">» 水色</b><h3>2種類のレーザー</h3><p>橙の通過時は止まる。水色の通過時は動き続ける。</p></article>
       </div>
     </section>
     <section class="deck-page" data-screen="enemies" hidden>
-      <div class="deck-heading"><div><span class="eyebrow">DATABASE / STAGE 01</span><h2 tabindex="-1">敵紹介</h2></div><button data-route="options">← オプション</button></div>
+      <div class="deck-heading"><div><span class="eyebrow">DATABASE / STAGE 01–02</span><h2 tabindex="-1">敵紹介</h2></div><button data-route="options">← オプション</button></div>
       <div id="enemyArchive" class="archive-grid"></div>
     </section>
   </section>
   <div id="combatDeck" hidden>
   <div class="stagebar">
-    <div><span class="eyebrow" id="battleStageNo">STAGE 01</span><h1 id="battleStageName">原点の連戦</h1></div>
+    <div><span class="eyebrow" id="battleStageNo">STAGE 01</span><h1 id="battleStageName">原点の連戦</h1></div><button id="battlePause" type="button">一時停止 <kbd>P</kbd></button>
   </div>
   <div class="arena">
     <section class="battle" aria-label="ゲーム">
@@ -115,7 +190,9 @@
         <div class="combatant"><span id="enemySwatch" aria-hidden="true"></span><div><span class="eyebrow" id="enemyState">FIRST OPPONENT</span><strong id="enemyName">稽古の門番</strong></div></div>
         <div class="vitals"><span class="eyebrow">LIFE <b id="lifeLabel">5 / 5</b> <span class="score-tag">SCORE <b id="scoreLabel">00</b></span></span><div id="lifeTrack" class="life-track" aria-hidden="true"></div></div>
       </div>
+      <section class="current-cue battle-cue" aria-label="現在の攻略ヒント"><span class="eyebrow" id="cueTag">READY</span><strong id="cueTitle">踏む・守る・撃つ</strong><p id="cueCopy">稽古の門番で、まず3つの攻撃を試そう。</p></section>
       <div class="viewport">
+        <div class="result-actions" id="resultActions" hidden><button id="resultRetry" type="button">もう一度挑戦</button><button id="replaySave" type="button" hidden disabled>リプレイを保存</button><button id="resultStages" type="button">ステージ選択へ</button><p id="replayStatus" role="status" hidden></p></div>
         <canvas id="stage" width="640" height="360" tabindex="0" aria-label="踏破の対戦画面"></canvas>
         <div id="pauseActions" class="pause-actions" role="group" aria-label="一時停止メニュー" hidden>
           <h2>PAUSE</h2>
@@ -131,15 +208,16 @@
           <p>タイトルに戻ると、途中の対戦は終了します。</p>
         </div>
       </div>
+
       <div class="quick">
-        <div><span class="eyebrow">ACTION</span><strong id="primaryAction">◎ ショット</strong><span id="primaryBinding">クリック / B / X</span></div>
-        <div><span class="eyebrow">GUARD</span><strong id="shieldStatus">E：盾 ON</strong><span id="bombCharges">ボム残数 2 / 2</span></div>
-        <div><span class="eyebrow">RECOVERY</span><strong id="healStock">右クリック回復 5 / 5</strong></div>
+        <div><span class="eyebrow">ACTION</span><strong id="primaryAction">◎ ショット</strong><span id="primaryBinding">左クリック</span></div>
+        <div><span class="eyebrow">GUARD</span><div class="shield-resource"><svg aria-hidden="true" viewBox="0 0 18 20"><path d="M9 1.5 16 4v6c0 4-3.5 6.7-7 8.5-3.5-1.8-7-4.5-7-8.5V4Z"/><path class="guard-slash" d="M2 17 16 3"/></svg><strong id="shieldStatus">E：盾 ON</strong></div><span id="bombCharges" class="resource-stock" hidden><span class="pip-label"></span><span class="resource-pips" aria-hidden="true"></span></span></div>
+        <div><span class="eyebrow">RECOVERY</span><span id="healStock" class="resource-stock"><span class="pip-label"></span><span class="resource-pips" aria-hidden="true"></span></span></div>
       </div>
     </section>
     <aside class="tactics" aria-label="操作・攻略ガイド">
       <div class="tactics-head"><span class="eyebrow">TACTICAL GUIDE</span><h2>対戦ガイド</h2></div>
-      <section class="current-cue"><span class="eyebrow" id="cueTag">READY</span><strong id="cueTitle">踏む・守る・撃つ</strong><p id="cueCopy">稽古の門番で、まず3つの攻撃を試そう。</p></section>
+
       <details id="controlGuide" open><summary>基本操作</summary><div class="keys">
         <div><kbd>A</kbd><kbd>D</kbd><span>移動</span></div><div><kbd>W</kbd><kbd>Space</kbd><span>2段ジャンプ</span></div>
         <div><kbd>S</kbd><span>急降下</span></div><div><kbd>E</kbd><span>盾を出す・しまう</span></div>
@@ -175,7 +253,7 @@
     <script src="bosses.js"></script>
     <script src="effects.js"></script>
     <script src="mouse.js"></script>
-    <script src="gameAudio.js"></script>
+    <script src="gameAudio.js?v=boot-1"></script>
     <script src="guide.js"></script>
     <script src="difficulty.js"></script>
     <script src="arenaUI.js"></script>
@@ -183,7 +261,14 @@
     <script src="stage2Skills.js"></script>
     <script src="forgeBoss.js"></script>
     <script src="wardrobe.js"></script>
+    <script src="clearReplay.js"></script>
+    <script src="phasePractice.js"></script>
+    <script src="shipSelect.js"></script>
     <script src="campaign.js"></script>
+    <script src="controls.js"></script>
+    <script src="ships.js"></script>
+    <script src="shipProgress.js"></script>
     <script src="main.js"></script>
+    <script src="boot.js"></script>
 </body>
 </html>

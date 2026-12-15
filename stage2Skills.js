@@ -78,16 +78,58 @@ function pickImpactDiceFace(random=Math.random()){
   }
   return 6;
 }
-function impactDiceRoll(e,face=pickImpactDiceFace()){
-  if(e.dicePending||e.diceClock||e.rolls>=5)return false;
+const DICE_WEAVE_WARN=.62,DICE_WEAVE_SPACING=.86,DICE_WEAVE_SPEED=370,DICE_WEAVE_WAVES=4;
+function startImpactDiceWeave(e){
+  const base=impactClamp(impactPlayerX(),67,WORLD.width-67);
+  const dir=base<WORLD.width/2?1:-1;
+  const lanes=[base,base+dir*65,base+dir*118,base+dir*53].map(x=>impactClamp(x,62,WORLD.width-62));
+  const fall=(floor.y+14)/DICE_WEAVE_SPEED;
+  e.diceWeave={t:0,lanes,next:0,end:DICE_WEAVE_WARN+(DICE_WEAVE_WAVES-1)*DICE_WEAVE_SPACING+fall+.25};
+}
+function updateImpactDiceWeave(e,dt){
+  const q=e.diceWeave;
+  q.t+=dt;
+  if(q.next<DICE_WEAVE_WAVES&&q.t>=q.next*DICE_WEAVE_SPACING+DICE_WEAVE_WARN){
+    const gap=q.lanes[q.next++];
+    for(let x=8;x<WORLD.width;x+=16){
+      if(Math.abs(x-gap)<56)continue;
+      const b=createBullet(x,-8,Math.PI/2,{owner:"enemy",ownerId:e.id,speed:DICE_WEAVE_SPEED});
+      b.forgeTint=q.next%2?"#ffc99e":"#a8d9ff";b.forgeDot=true;
+      bullets.push(b);
+    }
+    playSfx("wave",{volume:.48});
+  }
+  if(q.t>=q.end)e.diceWeave=null;
+}
+function drawImpactDiceWeave(q){
+  if(!q||q.next>=DICE_WEAVE_WAVES)return;
+  const tell=q.t-q.next*DICE_WEAVE_SPACING;
+  if(tell<0)return;
+  const x=q.lanes[q.next],y=floor.y-18;
+  ctx.save();
+  ctx.fillStyle="#76e7ff18";ctx.fillRect(x-50,0,100,floor.y);
+  ctx.strokeStyle="#b4f6ff";ctx.lineWidth=1.5;ctx.setLineDash([5,8]);
+  ctx.beginPath();
+  for(const edge of [x-50,x+50]){ctx.moveTo(edge,0);ctx.lineTo(edge,y-14);}ctx.stroke();
+  ctx.setLineDash([]);ctx.fillStyle="#122a3e";ctx.fillRect(x-49,y-13,98,24);
+  ctx.strokeRect(x-49,y-13,98,24);
+  ctx.fillStyle="#c8fbff";ctx.font="bold 12px system-ui";ctx.textAlign="center";
+  ctx.fillText("抜け道 "+(q.next+1)+" / "+DICE_WEAVE_WAVES,x,y+3);
+  ctx.fillStyle="#ffbd89";
+  for(let col=8;col<WORLD.width;col+=16)if(Math.abs(col-x)>=56)ctx.fillRect(col-2,8,4,10);
+  ctx.restore();
+}
+function impactDiceRoll(e,face=pickImpactDiceFace(),count=1){
+  const required=shipRequirement(5);
+  if(e.dicePending||e.diceClock||e.diceWeave||e.rolls>=required)return false;
   impactRoll(e,1+Math.floor(Math.random()*3));
-  e.diceFace=face;e.dicePending=face;e.recover=.45;e.rolls++;
-  e.hp=Math.max(1,3-Math.floor(e.rolls*3/5));
+  e.diceFace=face;e.dicePending=face;e.recover=.45;e.rolls=Math.min(required,e.rolls+count);
+  e.hp=Math.max(1,3-Math.floor(e.rolls*3/required));
   playSfx("chargeMid");return true;
 }
 function resolveImpactDice(e,face){
   impactDiceBurst(impactCenter(e),e.y+e.h/2,face);
-  e.diceResult=1.8;
+  e.diceResult=1.8;e.diceWeaveResult=face===2&&!!e.diceCrossSeen;
   if(face===1){
     e.diceVolley={left:3,next:.12};
   }else if(face===2){
@@ -95,11 +137,15 @@ function resolveImpactDice(e,face){
     e.diceVolley=null;
     for(const b of bullets)if(b.owner==="enemy"&&b.ownerId===e.id)b.alive=false;
     impact.hazards=impact.hazards.filter(h=>h.kind!=="disc");
-    e.diceClock={time:20,arms:[-1,1].map(side=>({
+    if(e.diceCrossSeen){startImpactDiceWeave(e);playSfx("chargeLow");}
+    else {
+    e.diceCrossSeen=true;
+    e.diceClock={time:shipEndurance(20),arms:[-1,1].map(side=>({
       side,dir:side<0?1:-1,x:side<0?-156:WORLD.width+156,y:floor.y*.54,
       angle:side<0?.14:.44
     }))};
     playSfx("chargeLow");
+    }
   }else if(face===4){
     for(let i=0;i<10;i++){
       const a=i*Math.PI/5;
@@ -109,7 +155,7 @@ function resolveImpactDice(e,face){
     playSfx("wave");
   }else if(face===5)impactPerks.reverseRound=round+1;
   else if(face===6){impactPerks.barrier=true;playSfx("chargeHigh");}
-  if(e.rolls===5)e.diceOutro=face===1?3.4:face===4?4.2:1.1;
+  if(e.rolls===shipRequirement(5))e.diceOutro=face===1?3.4:face===4?4.2:1.1;
 }
 function updateImpactDice(e,dt){
   e.diceResult=Math.max(0,(e.diceResult||0)-dt);
@@ -128,10 +174,11 @@ function updateImpactDice(e,dt){
       if(--v.left===0)e.diceVolley=null;else v.next=.41;
     }
   }
+  if(e.diceWeave)updateImpactDiceWeave(e,dt);
   const c=e.diceClock;
   if(c){
     c.time=Math.max(0,c.time-dt);
-    const elapsed=20-c.time,p=Math.min(1,elapsed/.95),entrance=1-(1-p)**3;
+    const elapsed=shipEndurance(20)-c.time,p=Math.min(1,elapsed/.95),entrance=1-(1-p)**3;
     for(const arm of c.arms){
       arm.angle+=arm.dir*IMPACT_CLOCK_SPEED*dt;
       arm.hitTime=Math.max(0,(arm.hitTime||0)-dt);
@@ -142,13 +189,13 @@ function updateImpactDice(e,dt){
       const outside=arm.side<0?-156:WORLD.width+156;
       arm.x=outside+(anchor-outside)*entrance;
       arm.y=floor.y*.50+98*Math.sin(phase);
-      if(c.time<19.05)forEachDiceFire(arm,(x,y,size)=>{
+      if(elapsed>.95)forEachDiceFire(arm,(x,y,size)=>{
         if(aabb(player,{x:x-size/2,y:y-size/2,w:size,h:size}))damagePlayer(1);
       });
     }
     if(c.time<=1e-8)e.diceClock=null;
   }
-  if(e.rolls===5&&!e.dicePending&&!e.diceClock&&!e.diceVolley){
+  if(e.rolls===shipRequirement(5)&&!e.dicePending&&!e.diceClock&&!e.diceWeave&&!e.diceVolley){
     e.diceOutro-=dt;
     if(e.diceOutro<=0){e.hp=0;finishEnemy(e);}
   }

@@ -22,7 +22,7 @@ h1,h2,p{margin:0}h1{font-size:clamp(17px,2vw,24px)}h2{font-size:20px}
 .telemetry,.quick{display:grid;grid-template-columns:1fr 1fr 1fr;gap:1px;background:var(--rule)}
 .telemetry>div,.quick>div{min-width:0;padding:8px 11px;background:#142034}
 .telemetry .eyebrow{display:block;letter-spacing:.09em}.eyebrow b{color:var(--ink)}
-.round-track,.life-track{display:grid;gap:3px;margin-top:6px}.round-track{grid-template-columns:repeat(10,1fr)}.life-track{grid-template-columns:repeat(5,1fr)}
+.round-track,.life-track{display:grid;gap:3px;margin-top:6px}.round-track{grid-template-columns:repeat(var(--round-count,10),minmax(0,1fr))}.life-track{grid-template-columns:repeat(5,1fr)}
 .round-track i,.life-track i{height:6px;background:#2e3c53}.round-track .done{background:#538b83}.round-track .here{background:var(--amber)}.life-track .full{background:var(--mint)}.life-track.critical .full{background:#ff8d88}
 .combatant{display:flex;align-items:center;gap:8px}.combatant strong{font-size:14px}.combatant #enemySwatch{display:block;flex:0 0 15px;height:15px;background:var(--foe,var(--amber));border:2px solid #ffffff58;transform:rotate(-8deg)}
 .vitals .score-tag{float:right;white-space:nowrap}
@@ -60,3 +60,62 @@ dl>div.active-guide{background:#22344c;border-color:currentColor}.icon{display:g
 footer{justify-content:flex-start;margin-top:10px;color:var(--muted);font-size:12px;flex-wrap:wrap}footer span{border:1px solid var(--rule);background:#101928;padding:6px 8px}footer b{color:var(--amber);margin-right:4px;font-family:var(--mono)}footer span+span b{color:var(--muted)}
 @media(max-width:860px){.arena{grid-template-columns:minmax(0,1fr)}.tactics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 15px}.current-cue{margin:0}.stagebar{flex-wrap:wrap}}
 @media(max-width:475px){.cabinet{padding:10px}.telemetry>div,.quick>div{padding:6px}.vitals .score-tag{display:block;float:none}.combatant strong{font-size:12px}.tactics{grid-template-columns:1fr}.mission-copy{max-width:84%} .quick strong{overflow-wrap:anywhere}}
+
+/* Keep the active cue in the same reading lane as the arena, at all widths. */
+.battle-cue{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;margin:0;padding:7px 11px;border-top:1px solid var(--rule);min-height:72px}
+.battle-cue .eyebrow{font-size:10px}.battle-cue strong{margin:0;font-size:clamp(14px,1.45vw,17px);line-height:1.2}.battle-cue p{font-size:13px}.battle-cue p:empty{display:none}
+#battlePause{margin-left:auto;white-space:nowrap}#battlePause kbd{margin-left:4px}
+
+.ship-xp-result{--result-ship:var(--mint);flex:1 1 100%;min-width:0;max-width:620px;padding:5px 10px 4px;border-left:3px solid var(--result-ship);background:#132337;color:#ecf8ff}
+.ship-xp-head{display:flex;align-items:baseline;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.ship-xp-head strong{color:var(--result-ship);font:800 14px system-ui,sans-serif}
+.ship-xp-state{font:800 12px var(--mono);color:#c6e3e7}
+.ship-xp-result progress{appearance:none;display:block;width:100%;height:7px;border:0;border-radius:0;background:#35465c;margin:4px 0 3px}
+.ship-xp-result progress::-webkit-progress-bar{background:#35465c}
+.ship-xp-result progress::-webkit-progress-value{background:var(--result-ship)}
+.ship-xp-result progress::-moz-progress-bar{background:var(--result-ship)}
+.ship-xp-result small{display:block;color:#aecaDC;font:650 11px system-ui,sans-serif}
+.ship-xp-result.level-up .ship-xp-state{color:var(--amber);letter-spacing:.045em}
+@media(max-width:460px){.ship-xp-result{padding:4px 6px}.ship-xp-head strong{font-size:12px}.ship-xp-state{font-size:10px}.ship-xp-result small{font-size:10px}}
+
+.result-actions{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;padding:8px;border-bottom:1px solid var(--rule)}
+#resultRetry{background:var(--amber);color:#111725;font-weight:800}#bombCharges.is-empty,#healStock.is-empty{color:#ff9691}
+@media(max-width:475px){.battle-cue{min-height:75px;padding:6px 8px}.battle-cue p{font-size:12px}.stagebar{gap:6px}}
+
+/* Fit the combat deck without stretching the field. */
+.cabinet:has(#combatDeck:not([hidden])){padding-top:8px;padding-bottom:0}
+#combatDeck .stagebar{margin:7px 0;min-height:38px}
+.cabinet:has(#combatDeck:not([hidden])) .mast{padding-bottom:6px}
+#combatDeck .viewport{width:min(100%,var(--fit-board-width,100%));margin-inline:auto}
+#combatDeck .battle-cue{min-height:0;padding-block:5px;gap:1px}
+#combatDeck .telemetry>div,#combatDeck .quick>div{padding-block:4px}
+#combatDeck .quick>div{min-height:44px;align-content:start}
+#combatDeck .tactics{max-height:var(--fit-guide-height,none);overflow-y:auto;overscroll-behavior:contain}
+.resource-stock{display:grid;gap:1px;color:var(--muted);min-width:0}
+.resource-pips{display:flex;flex-wrap:wrap;align-items:center;line-height:1;gap:1px 2px;font-size:clamp(11px,1.2vw,16px)}
+.resource-pips span{color:#7791aa}.resource-pips .ready{color:#acf4bf}
+#bombCharges .resource-pips .ready{color:#ffd184}
+.resource-pips .pip-break{margin-right:3px}
+.pip-label{font-size:11px;font-weight:750;line-height:1.18}
+.shield-resource{display:flex;align-items:center;gap:4px;color:#a4e8ff}
+.shield-resource svg{width:15px;height:16px;flex:none;stroke:currentColor;stroke-width:1.6;fill:currentColor;fill-opacity:.3;stroke-linecap:round;stroke-linejoin:round}
+.shield-resource .guard-slash{display:none;fill:none}
+.shield-resource[data-guard="off"],.shield-resource[data-guard="buried"]{color:#a2afc4}
+.shield-resource[data-guard="off"] .guard-slash,.shield-resource[data-guard="buried"] .guard-slash{display:block}
+.shield-resource[data-guard="stolen"]{color:#f9a4ba}.shield-resource[data-guard="charged"],.shield-resource[data-guard="bomb"]{color:#ffd184}
+.shield-resource #shieldStatus{color:inherit;line-height:1.2}
+@media(max-width:860px){#combatDeck .tactics{max-height:none;overflow:visible}}
+@media(max-width:475px){.resource-pips{gap:1px;font-size:11px}.shield-resource svg{width:12px}.pip-label{font-size:10px}#combatDeck .quick>div{padding-inline:5px}}
+
+/* Reserve HUD rows so phase text and bomb visibility cannot zoom the arena. */
+#combatDeck .battle-cue{height:68px;grid-template-rows:auto auto 1fr;align-content:start;overflow:auto}
+#combatDeck .quick>div{height:72px;overflow:auto}
+#combatDeck .result-actions{position:absolute;inset:auto 0 0;z-index:1;background:#111e30e8;border-bottom:0;border-top:1px solid var(--rule)}
+@media(max-width:640px){#combatDeck .battle-cue{height:86px}#combatDeck .quick>div{height:86px}}
+
+#resultActions #replayStatus{width:100%;text-align:center;font-size:12px;color:#a8e5dd}
+#combatDeck #replaySave{border-color:#699f9d;background:#193b43}
+.replay-list{display:grid;gap:8px;margin:10px 0}
+.replay-list button{text-align:left}
+#replayVideo{display:block;width:min(100%,850px);aspect-ratio:16/9;background:#050a14;margin:12px 0}
+#replayDownload{color:var(--mint)}

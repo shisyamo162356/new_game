@@ -1,17 +1,19 @@
 const LEVELS={easy:10,normal:5,hard:2};
 let difficulty="normal",healsLeft=LEVELS[difficulty];
+function shipResources(count){return shipIs("beginner")?count*2:count;}
+function fullHealStock(){return shipResources(LEVELS[difficulty]);}
 const healStock=document.getElementById("healStock");
 const difficulties=[...document.querySelectorAll("#difficulty [data-level]")];
 for(const btn of difficulties){
   btn.addEventListener("click",()=>{
     if(gameState==="play"||gameState==="pause")return;
-    difficulty=btn.dataset.level;healsLeft=LEVELS[difficulty];syncDifficulty();
+    difficulty=btn.dataset.level;healsLeft=fullHealStock();syncDifficulty();
   });
 }
 function syncDifficulty(){
   const training=enemies.some(e=>e.alive&&e.type==="sequenceBoss"&&e.recoveryLesson==="heal");
-  const label=training?"右クリック：練習回復（消費なし）":"右クリック回復 "+healsLeft+" / "+LEVELS[difficulty];
-  if(healStock.textContent!==label)healStock.textContent=label;
+  renderResourcePips(healStock,training?"右クリック：練習回復（消費なし）":"右クリック回復",healsLeft,fullHealStock(),training);
+  healStock.classList.toggle("is-empty",!training&&healsLeft===0);
   const locked=gameState==="play"||gameState==="pause";
   for(const b of difficulties)if(b.disabled!==locked)b.disabled=locked;
   for(const b of difficulties){
@@ -20,16 +22,16 @@ function syncDifficulty(){
   }
 }
 function useFullHeal(){
-  if(gameState!=="play"||player.hp<=0||player.hp>=MAX_HP)return false;
+  if(gameState!=="play"||player.hp<=0||player.hp>=shipMaxHp())return false;
   const lesson=enemies.find(e=>e.alive&&e.type==="sequenceBoss"&&e.recoveryLesson);
   if(lesson && lesson.recoveryLesson!=="heal")return false;
   if(!lesson&&healsLeft<=0)return false;
   if(!lesson)healsLeft--;
-  const gain=MAX_HP-player.hp;
-  player.hp=MAX_HP;
+  const gain=shipMaxHp()-player.hp;
+  player.hp=shipMaxHp();
   player.hitTimer=Math.max(player.hitTimer,.8);
   createHealEffect(player.x+player.w/2,player.y+player.h/2,gain);
-  playSfx("heal");
+  playMenuCue("recover");
   if(lesson){lesson.hp=0;finishEnemy(lesson);}
   return true;
 }
@@ -38,6 +40,10 @@ canvas.addEventListener("contextmenu",e=>{
 });
 
 function updateRecoveryLesson(e,dt){
+  if(e.recoveryLesson==="focus"){
+    if(practiceFocusMove(e,dt)){e.recoveryLesson="barrage";e.lessonClock=0;playSfx("chargeMid");}
+    return;
+  }
   if(e.recoveryLesson!=="barrage")return;
   e.lessonClock+=dt;
   if(e.lessonClock>=3 && !e.lessonFired){

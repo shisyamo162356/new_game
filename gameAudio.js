@@ -1,5 +1,6 @@
 // BGMはローカル素材、効果音はゲーム内で合成する。
 const soundtrack = {
+  title: new Audio("audio/title-theme.mp3"),
   normal: new Audio("audio/necropolis.mp3"),
   boss: new Audio("audio/desire-drive.mp3"),
   stage2Normal: new Audio("audio/karakuri-spirits-meikai.mp3"),
@@ -41,28 +42,62 @@ const sfx = {
   finishCharge: ["triangle",220, 460,.20,  .19,  .026],
   survivalAlarm:["sawtooth",320, 675,.34,  .18,  .100]
 };
+
+const titleAudioStatus=document.getElementById("titleAudioStatus");
+let titleState="ready",musicAttempt=0;
+function syncAudioLabel(){
+  const waiting=gameState==="title"&&titleState!=="playing";
+  const retry=waiting&&["ready","blocked","error"].includes(titleState);
+  audioButton.textContent=!audioEnabled?"♪ 音をオン":retry?"♪ 音を鳴らす":!audioUnlocked&&waiting?"♪ 音を鳴らす":"♪ 音 ON";
+  audioButton.setAttribute("aria-pressed",String(audioEnabled&&!retry&&(audioUnlocked||titleState==="playing")));
+  const message=!audioEnabled?"音はオフです。":volume.bgm===0?"BGM音量が0%です。オプションで調整できます。":
+    titleState==="playing"?"♫ タイトルBGM 再生中":titleState==="error"?"タイトル曲を読み込めません。♪ 音を鳴らす で再試行できます。":
+    titleState==="loading"?"タイトルBGMを準備中…":"♪ 音を鳴らす、または最初のキー・クリックでBGMが流れます。";
+  if(titleAudioStatus.textContent!==message)titleAudioStatus.textContent=message;
+}
 function unlockGameAudio() {
-  if (!audioEnabled) return;
+  if (document.body.dataset.boot==="pending" || !audioEnabled) return;
   audioUnlocked = true;
   const AudioEngine = window.AudioContext || window.webkitAudioContext;
   if (!soundContext && AudioEngine) soundContext = new AudioEngine();
   if (soundContext?.state === "suspended") soundContext.resume().catch(() => {});
-  // Retry a policy-blocked play only on a fresh user gesture, not every frame.
-  if (currentMusic?.paused && gameState === "play") musicIntent = "";
+  if(gameState==="title"&&["ready","blocked","error"].includes(titleState)) {
+    if(titleState==="error")soundtrack.title.load();
+    musicIntent="";
+  }else if (!currentMusic || currentMusic.paused) musicIntent = "";
+  syncGameAudio();
 }
 function syncGameAudio() {
-  const wanted = audioEnabled && audioUnlocked && (gameState === "play" || gameState === "pause")
-    ? (activeStage===2?(round===IMPACT_OPPONENTS.length?"stage2Boss":"stage2Normal"):(round===ENEMY_TYPES.length?"boss":"normal")) : "";
+  if(document.body.dataset.boot==="pending")return;
+  const onTitle=gameState==="title"&&!document.hidden;
+  const battle = gameState==="play" || gameState==="pause";
+  const wanted=audioEnabled?(onTitle?"title":audioUnlocked&&battle
+    ?(activeStage===2?(round===IMPACT_OPPONENTS.length?"stage2Boss":"stage2Normal"):(round===ENEMY_TYPES.length?"boss":"normal")):""):"";
   const intent = wanted + "/" + gameState;
   if (intent === musicIntent) return;
   musicIntent = intent;
+  const ticket=++musicAttempt;
   const next = wanted ? soundtrack[wanted] : null;
   if (next !== currentMusic) {
     if (currentMusic) { currentMusic.pause(); currentMusic.currentTime = 0; }
     currentMusic = next;
   }
-  if (gameState === "play") currentMusic?.play().catch(() => {});
-  else currentMusic?.pause();
+  if(wanted==="title"){
+    titleState=next.paused?"loading":"playing";
+    next.play().then(()=>{
+      if(ticket===musicAttempt){titleState="playing";syncAudioLabel();}
+    }).catch(err=>{
+      if(ticket===musicAttempt){
+        titleState=err.name==="NotAllowedError"||err.name==="AbortError"?"blocked":"error";
+        syncAudioLabel();
+      }
+    });
+  }else{
+    titleState="ready";
+    if(gameState==="play")currentMusic?.play().catch(()=>{});
+    else currentMusic?.pause();
+  }
+  syncAudioLabel();
 }
 function playSfx(name, level=0) {
   if (!audioEnabled || volume.se === 0 || soundContext?.state !== "running") return;
@@ -87,6 +122,39 @@ function playSfx(name, level=0) {
   osc.start(t);
   osc.stop(t+duration+.008);
   osc.onended = () => { osc.disconnect(); gain.disconnect(); };
+}
+
+
+function playParrySfx(chain=1) {
+  if (!audioEnabled || volume.se===0 || soundContext?.state!=="running") return;
+  initSfxBus();
+  const t=soundContext.currentTime;
+  const lift=2**(Math.min(4,chain-1)/12);
+  const voices=[
+    ["triangle",1940,542,.092,0,.21,-.24],
+    ["sine",166,58,.152,0,.22,0],
+    ["sine",940,1770,.125,.035,.095,.27],
+    ["sine",430,620,.30,.056,.15,0],
+    ["triangle",645,930,.26,.078,.10,-.42],
+    ["sine",860,1240,.34,.100,.105,.42],
+    ["sine",1345,1740,.32,.132,.064,.24],
+  ];
+  for(const [type,f0,f1,len,delay,amp,pan] of voices){
+    const start=t+delay,end=start+len;
+    const osc=soundContext.createOscillator(),gain=soundContext.createGain();
+    const stereo=soundContext.createStereoPanner?.();
+    osc.type=type;
+    osc.frequency.setValueAtTime(f0*lift,start);
+    osc.frequency.exponentialRampToValueAtTime(f1*lift,end);
+    gain.gain.setValueAtTime(.0001,start);
+    gain.gain.exponentialRampToValueAtTime(amp,start+(delay?.016:.004));
+    gain.gain.exponentialRampToValueAtTime(.0001,end);
+    osc.connect(gain);
+    if(stereo){stereo.pan.value=pan;gain.connect(stereo);stereo.connect(sfxBus);}
+    else gain.connect(sfxBus);
+    osc.start(start);osc.stop(end+.006);
+    osc.onended=()=>{osc.disconnect();gain.disconnect();stereo?.disconnect();};
+  }
 }
 
 // A small set of original synthesized shots, not sampled game audio.
@@ -144,15 +212,101 @@ function flushStage2Shots(){
   source.buffer=buffer;source.connect(sfxBus);source.onended=()=>source.disconnect();source.start();
 }
 
-for (const kind of ["keydown","pointerdown"]) document.addEventListener(kind, unlockGameAudio, true);
-audioButton.addEventListener("click", () => {
-  audioEnabled = !audioEnabled;
-  if (audioEnabled) unlockGameAudio();
-  audioButton.setAttribute("aria-pressed", String(audioEnabled));
-  audioButton.textContent = audioEnabled ? "♪ 音 ON" : "♪ 音 OFF";
-  musicIntent = "";
-  syncGameAudio();
+
+const MENU_SOUNDS={
+  levelUp:[["triangle",520,635,0,.10,.094],["sine",785,990,.066,.15,.11],["sine",1047,1319,.135,.22,.09]],
+  boot:[["triangle",294,392,0,.12,.085],["triangle",440,587,.095,.13,.095],["sine",784,1175,.210,.17,.095]],
+  move:[["square",630,840,0,.034,.045]],
+  adjust:[["triangle",730,950,0,.045,.064]],
+  confirm:[["triangle",548,660,0,.082,.11],["sine",925,1280,.043,.112,.095]],
+  back:[["triangle",672,590,0,.070,.09],["sine",455,338,.033,.102,.080]],
+  launch:[["triangle",355,640,0,.085,.10],["square",642,900,.058,.078,.055],["sine",1180,1610,.115,.116,.10]],
+  pause:[["triangle",695,440,0,.092,.095],["sine",372,255,.050,.110,.090]],
+  recover:[["sine",330,493,0,.17,.17],["triangle",659,838,.043,.18,.13],
+    ["sine",987,1319,.088,.20,.13],["sine",1319,1650,.141,.21,.10]],
+  siphon:[["sine",438,587,0,.095,.105],["triangle",660,883,.047,.128,.085]],
+};
+function playMenuCue(kind){
+  if(!audioEnabled||volume.se===0||!audioUnlocked||!soundContext)return;
+  if(soundContext.state==="suspended"){
+    const since=performance.now();
+    soundContext.resume().then(()=>{if(performance.now()-since<350&&soundContext.state==="running")playMenuCue(kind);}).catch(()=>{});
+    return;
+  }
+  if(soundContext.state!=="running"||!Object.hasOwn(MENU_SOUNDS,kind))return;
+  const t=soundContext.currentTime;
+  if(kind!=="recover"&&kind!=="siphon"){
+    if(t-(lastSfx["ui:"+kind]??-Infinity)<(kind==="move"?.046:.039))return;
+    lastSfx["ui:"+kind]=t;
+  }
+  initSfxBus();
+  for(const [type,from,to,offset,duration,level] of MENU_SOUNDS[kind]){
+    const start=t+offset,end=start+duration;
+    const osc=soundContext.createOscillator(),gain=soundContext.createGain();
+    osc.type=type;osc.frequency.setValueAtTime(from,start);
+    osc.frequency.exponentialRampToValueAtTime(to,end);
+    gain.gain.setValueAtTime(.0001,start);
+    gain.gain.exponentialRampToValueAtTime(level,start+.004);
+    gain.gain.exponentialRampToValueAtTime(.0001,end);
+    osc.connect(gain);gain.connect(sfxBus);osc.start(start);osc.stop(end+.004);
+    osc.onended=()=>{osc.disconnect();gain.disconnect();};
+  }
+}
+const menuControls="#campaignDeck button,#campaignDeck a[href],#campaignDeck input,#campaignDeck select,#pauseActions button,#pauseActions input,#resultActions button";
+let menuPointerAt=-Infinity;
+const lastSliderBucket=new WeakMap();
+function currentMenuControl(target){
+  const el=target?.closest?.(menuControls);
+  return el&&!el.disabled&&!el.closest("[hidden]")?el:null;
+}
+document.addEventListener("pointerdown",()=>{menuPointerAt=performance.now();},true);
+document.addEventListener("focusin",e=>{
+  const el=currentMenuControl(e.target);
+  if(!el||performance.now()-menuPointerAt<130)return;
+  playMenuCue("move");
 });
+document.addEventListener("click",e=>{
+  const el=currentMenuControl(e.target);
+  if(!el||!el.matches('button,a[href]')||el.matches("#soundSample,#pauseSoundSample,#pauseResume"))return;
+  if(el.matches("[data-ship],#shipPrev,#shipNext,#stagePrev,#stageNext")){
+    playMenuCue("move");return;
+  }
+  if(el.matches("#launchShip,#resultRetry")){playMenuCue("launch");return;}
+  if(el.matches("#pauseTitle,#resultStages,.deck-heading [data-route]")){playMenuCue("back");return;}
+  playMenuCue("confirm");
+},true);
+document.addEventListener("change",e=>{
+  const el=currentMenuControl(e.target);
+  if(el?.matches('select,input[type="checkbox"]'))playMenuCue("adjust");
+});
+document.addEventListener("input",e=>{
+  const el=currentMenuControl(e.target);
+  if(!el?.matches('input[type="range"]'))return;
+  const v=el.valueAsNumber,k=Math.floor(v/5);
+  if(lastSliderBucket.get(el)===k&&v!==0&&v!==100)return;
+  lastSliderBucket.set(el,k);playMenuCue("adjust");
+});
+
+
+for (const kind of ["keydown","pointerdown","click"]) document.addEventListener(kind,e=>{
+  // The dedicated button handles its own first activation; bubbling input
+  // must not start the track and then interpret that same click as mute.
+  if(e.target===audioButton||e.target?.closest?.("#audioToggle"))return;
+  if(kind==="click"&&!e.isTrusted&&audioUnlocked)return;
+  unlockGameAudio();
+},true);
+audioButton.addEventListener("click",()=>{
+  const needsStart=gameState==="title"&&titleState!=="playing";
+  if(!audioEnabled||needsStart||!audioUnlocked&&titleState!=="playing"){
+    audioEnabled=true;unlockGameAudio();playMenuCue("confirm");
+  }else{
+    audioEnabled=false;musicIntent="";syncGameAudio();
+  }
+  syncAudioLabel();
+});
+document.addEventListener("visibilitychange",syncGameAudio);
+window.addEventListener("pageshow",syncGameAudio);
+document.addEventListener("DOMContentLoaded",syncGameAudio);
 
 for(const [key,ids] of Object.entries({bgm:["bgm","pauseBgm"],se:["se","pauseSe"]})){
   const controls=ids.map(id=>[document.getElementById(id+"Volume"),document.getElementById(id+"Value")]);
@@ -167,7 +321,10 @@ for(const [key,ids] of Object.entries({bgm:["bgm","pauseBgm"],se:["se","pauseSe"
   for(const [slider] of controls)slider.addEventListener("input",()=>{
     volume[key]=slider.valueAsNumber;
     refresh();
-    if(key==="bgm")for(const track of Object.values(soundtrack))track.volume=volume.bgm/100;
+    if(key==="bgm"){
+      for(const track of Object.values(soundtrack))track.volume=volume.bgm/100;
+      syncAudioLabel();
+    }
     if(key==="se"&&sfxMaster)sfxMaster.gain.value=volume.se/100;
     try{localStorage.setItem(volumeKey,JSON.stringify(volume));}catch{}
   });
@@ -175,5 +332,5 @@ for(const [key,ids] of Object.entries({bgm:["bgm","pauseBgm"],se:["se","pauseSe"
 for(const id of ["soundSample","pauseSoundSample"])document.getElementById(id).addEventListener("click",async()=>{
   unlockGameAudio();
   if(soundContext?.state==="suspended") await soundContext.resume().catch(()=>{});
-  playSfx("reflect");
+  playMenuCue("confirm");
 });

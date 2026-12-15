@@ -1,0 +1,143 @@
+
+/* Silent, video-based clear replays. Never share the fight or touch campaign saves. */
+const clearReplay=(()=>{
+  const byId=id=>document.getElementById(id);
+  const save=byId("replaySave"),status=byId("replayStatus");
+  const playerVideo=byId("replayVideo"),list=byId("replayList");
+  const hint=byId("replayArchiveStatus"),download=byId("replayDownload");
+  const limit=192*1024*1024;
+  let run=null,latest=null,saving=false,currentUrl=null,revision=0,generation=0;
+  let dbPromise;
+  function db(){
+    if(!dbPromise)dbPromise=new Promise((resolve,reject)=>{
+      const request=indexedDB.open("stompRush2.clearReplays.v1",1);
+      request.onupgradeneeded=()=>request.result.createObjectStore("clears",{keyPath:"stage"});
+      request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);
+      request.onblocked=()=>reject(Error("blocked"));
+    }).catch(err=>{dbPromise=null;throw err;});
+    return dbPromise;
+  }
+  async function records(mode,action){
+    const d=await db();
+    return new Promise((resolve,reject)=>{
+      const tx=d.transaction("clears",mode);let request;
+      try{request=action(tx.objectStore("clears"));}catch(err){reject(err);return;}
+      tx.oncomplete=()=>resolve(request.result);
+      tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||Error("aborted"));
+    });
+  }
+  function closeArchive(){
+    revision++;
+    playerVideo.pause();playerVideo.removeAttribute("src");playerVideo.load();playerVideo.hidden=true;
+    download.hidden=true;download.removeAttribute("href");
+    if(currentUrl)URL.revokeObjectURL(currentUrl);
+    currentUrl=null;
+  }
+  function watch(record){
+    if(currentUrl)URL.revokeObjectURL(currentUrl);
+    currentUrl=URL.createObjectURL(record.blob);
+    playerVideo.src=currentUrl;playerVideo.hidden=false;
+    download.href=currentUrl;download.download=fileName(record);download.hidden=false;
+  }
+  const stageName=n=>n===2?"踏圧試験区":"原点の連戦";
+  const fileName=r=>"STOMP_RUSH_2_STAGE"+r.stage+"_"+new Date(r.at).toISOString().replace(/[:.]/g,"-")+"."+(r.blob.type.includes("mp4")?"mp4":"webm");
+  function exportFile(r){
+    const url=URL.createObjectURL(r.blob);
+    const link=document.createElement("a");link.href=url;link.download=fileName(r);link.click();
+    setTimeout(()=>URL.revokeObjectURL(url),60000);
+  }
+  async function openArchive(){
+    closeArchive();const token=revision;
+    list.replaceChildren();hint.textContent="読み込み中…";
+    try{
+      const rows=await records("readonly",s=>s.getAll());
+      if(token!==revision)return;
+      hint.textContent=rows.length?"各ステージの最新保存1本。対戦画面の映像のみ（音声なし）。":"保存済みリプレイはありません。クリア画面から保存できます。";
+      for(const r of rows){
+        const b=document.createElement("button");b.type="button";
+        const level={easy:"イージー",normal:"ノーマル",hard:"ハード"}[r.level]||"";
+        b.textContent="▶ STAGE "+r.stage+" "+stageName(r.stage)+" / "+level+" / "+new Date(r.at).toLocaleString("ja-JP");
+        b.addEventListener("click",()=>watch(r));list.append(b);
+      }
+    }catch{if(token===revision)hint.textContent="このブラウザでは保存済みリプレイを読み出せません。";}
+  }
+  function tell(message,allowed=false){status.textContent=message;save.disabled=!allowed;}
+  function stop(r,keep){
+    if(!r||r.done)return;
+    clearTimeout(r.timer);r.done=true;r.keep=keep;
+    if(run===r)run=null;
+    if(r.rec.state!=="inactive")r.rec.stop();
+    else r.stream.getTracks().forEach(t=>t.stop());
+  }
+  function begin(stage,level,test){
+    leave();const token=++generation;latest=null;saving=false;save.hidden=test;
+    tell("");
+    if(test)return;
+    let stream;
+    try{
+      const board=document.createElement("canvas");board.width=640;board.height=360;
+      const boardCtx=board.getContext("2d",{alpha:false});
+      stream=board.captureStream(30);
+      const options={videoBitsPerSecond:850000};
+      const mime=["video/webm;codecs=vp8","video/webm","video/mp4"].find(m=>MediaRecorder.isTypeSupported(m));
+      if(mime)options.mimeType=mime;
+      const rec=new MediaRecorder(stream,options);
+      const r={stage,level,board,boardCtx,stream,rec,chunks:[],bytes:0,at:0,lastFrame:-Infinity,done:false,keep:false};
+      rec.ondataavailable=e=>{
+        if(!e.data.size||(r.done&&!r.keep))return;
+        r.bytes+=e.data.size;
+        if(r.bytes>limit){r.chunks.length=0;r.keep=false;stop(r,false);if(token===generation)tell("録画の上限に達しました。");return;}
+        r.chunks.push(e.data);
+      };
+      rec.onstop=()=>{
+        r.stream.getTracks().forEach(t=>t.stop());
+        if(token!==generation){r.chunks.length=0;return;}
+        if(r.keep&&r.chunks.length){
+          latest={stage:r.stage,level:r.level,at:r.at,blob:new Blob(r.chunks,{type:rec.mimeType||"video/webm"})};
+          tell("保存すると、このステージの前のリプレイを置き換えます。",true);
+        }else if(r.keep){tell("リプレイ動画を作れませんでした。");}
+        r.chunks.length=0;
+      };
+      rec.onerror=()=>{stop(r,false);if(token===generation)tell("録画に失敗しました。");};
+      rec.start(1000);run=r;
+    }catch{
+      stream?.getTracks().forEach(t=>t.stop());
+      tell("このブラウザでは録画を開始できません。");
+    }
+  }
+  function leave(){
+    if(run)stop(run,!!run.at);
+  }
+  function frame(source,state){
+    const r=run;if(!r)return;
+    if(state==="title"||state==="gameover"){leave();return;}
+    if(state==="pause"){if(r.rec.state==="recording")r.rec.pause();return;}
+    if(r.rec.state==="paused")r.rec.resume();
+    const now=performance.now();
+    if(now-r.lastFrame>=31||(state==="win"&&!r.at)){
+      r.boardCtx.drawImage(source,0,0,r.board.width,r.board.height);r.lastFrame=now;
+    }
+    if(state==="win"&&!r.at){
+      r.at=Date.now();tell("リプレイを準備中…");
+      r.timer=setTimeout(()=>stop(r,true),450);
+    }
+  }
+  save.addEventListener("click",async()=>{
+    if(!latest||saving)return;
+    const r=latest;saving=true;
+    if(save.dataset.export==="yes"){
+      exportFile(r);saving=false;return;
+    }
+    tell("保存中…");
+    try{
+      await records("readwrite",s=>s.put(r));
+      if(latest===r)tell("保存しました。ステージ選択の「クリアリプレイ」から再生できます。");
+    }catch{
+      if(latest===r){
+        save.dataset.export="yes";save.textContent="動画をダウンロード";
+        tell("ブラウザ内に保存できません。動画ファイルをダウンロードできます。",true);
+      }
+    }finally{if(latest===r)saving=false;}
+  });
+  return {begin(stage,level,test){save.textContent="リプレイを保存";delete save.dataset.export;begin(stage,level,test);},frame,leave,openArchive,closeArchive};
+})();

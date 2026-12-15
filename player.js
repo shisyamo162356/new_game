@@ -42,7 +42,7 @@ function resetPlayer() {
   player.frameIndex = 0;
   player.frameTimer = 0;
   player.facing = 1;
-  player.hp = MAX_HP;
+  player.hp = shipMaxHp();
   resetPetrify(player);
   player.hitTimer = 0;
 }
@@ -63,46 +63,11 @@ const ANIMS = {
 };
 
 const FRAME_TIME = 0.12;
-const keys = {};
-
-// キー入力
-document.addEventListener("keydown", (e) => {
-  if (gameState !== "play" || e.target?.closest?.("button,input,select,textarea,a,summary")) return;
-  if (["ArrowRight", "ArrowLeft", "ArrowUp", "ArrowDown", "KeyW", "KeyA", "KeyS", "KeyD", "Space"].includes(e.code)) {
-    e.preventDefault();
-  }
-
-  if (
-    gameState === "play" &&
-    ["Space", "KeyW", "ArrowUp"].includes(e.code) &&
-    !keys.Space && !keys.KeyW && !keys.ArrowUp &&
-    player.jumpsLeft > 0 &&
-    !isPetrified(player)
-  ) {
-    if(impactBuried()){
-      impactExitBurrow();
-      keys[e.code]=true;
-      return;
-    }
-    player.impactDive=false;
-    player.vy = -JUMP_SPEED;
-    player.jumpsLeft--;
-    player.isGrounded = false;
-  }
-
-  keys[e.code] = true;
-});
-
-document.addEventListener("keyup", (e) => {
-  keys[e.code] = false;
-});
-
-window.addEventListener("blur", () => {
-  for (const key in keys) {
-    keys[key] = false;
-  }
-});
-
+function jumpPlayer(){
+  if(gameState!=="play"||player.jumpsLeft<=0||isPetrified(player))return;
+  if(impactBuried()){impactExitBurrow();return;}
+  player.impactDive=false;player.vy=-JUMP_SPEED;player.jumpsLeft--;player.isGrounded=false;
+}
 // 床との当たり判定
 function collideWithFloor(prevBottom) {
   const bottom = player.y + player.h;
@@ -142,16 +107,7 @@ function decideState() {
 
 // プレイヤーを動かす
 function updatePlayer(dt) {
-  player.vx = 0;
-
-  if (!isPetrified(player) && (keys.ArrowRight || keys.KeyD)) {
-    player.vx += MOVE_SPEED;
-  }
-
-  if (!isPetrified(player) && (keys.ArrowLeft || keys.KeyA)) {
-    player.vx -= MOVE_SPEED;
-  }
-
+  player.vx=isPetrified(player)?0:controls.moving()*MOVE_SPEED*(controls.focused()?FOCUS_MOVE_RATE:1);
   if (controlsAreReversed() || impactReversed()) player.vx *= -1;
   player.x += player.vx * dt;
 
@@ -180,7 +136,7 @@ function updatePlayer(dt) {
   const prevBottom = player.y + player.h;
   const wasGrounded=player.isGrounded;
 
-  if (!player.isGrounded && !isPetrified(player) && (keys.KeyS || keys.ArrowDown)) {
+  if (!player.isGrounded && !isPetrified(player) && controls.down("dive")) {
     player.vy = Math.max(player.vy, FAST_FALL_SPEED);
     if(activeStage===2&&!player.impactDive){
       player.impactDive=true;
@@ -203,7 +159,7 @@ function updatePlayer(dt) {
         onImpactLanding(player.x+player.w/2,0);
       }else if(player.impactDive&&!isPetrified(player)){
         onImpactLanding(player.x+player.w/2,player.impactDiveHeight);
-        if(player.impactDiveHeight>=IMPACT_HEAVY_HEIGHT&&(keys.KeyS||keys.ArrowDown))impactEnterBurrow();
+        if(player.impactDiveHeight>=IMPACT_HEAVY_HEIGHT&&controls.down("dive"))impactEnterBurrow();
       }
     }
     if(player.isGrounded || isPetrified(player))player.impactDive=false;
@@ -235,9 +191,12 @@ function updatePlayer(dt) {
 }
 
 // 被弾判定・無敵時間を接触、ファイアバー、弾で共用する。
-function damagePlayer(damage) {
+function damagePlayer(damage,checkedShip=false) {
   if (player.hp <= 0 || player.hitTimer > 0 || isBombActive() || impactBuried() || damage <= 0) return 0;
+  if(!checkedShip&&shipIs("parry")&&shipIncoming())return 0;
+  if(shipParryInvulnerable())return 0;
   if(impactAbsorbHit()){player.hitTimer=HIT_TIME;return 0;}
+  if(!checkedShip&&!shipIs("parry")&&shipIncoming())return 0;
   const lost = Math.min(player.hp, damage);
   player.hp -= lost;
   player.hitTimer = HIT_TIME;

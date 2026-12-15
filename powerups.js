@@ -7,6 +7,7 @@ const SPLIT_BOUNCES = 3;
 const SPLIT_BULLET_LIFE = 4.5;
 const SHIELD_BOMB_COUNT = 8;
 const SHIELD_BOMB_CHARGES = 2;
+function bombStock(){return shipResources(SHIELD_BOMB_CHARGES);}
 const SHIELD_BOMB_TIME = 5;
 const SHIELD_BOMB_SIZE = 27;
 const SHIELD_BOMB_SPEED = 560;
@@ -27,7 +28,7 @@ function resetPowerups() {
   power.dropTimer = 0;
   power.shieldTimer = 0;
   power.splitTimer = 0;
-  power.bombsLeft = SHIELD_BOMB_CHARGES;
+  power.bombsLeft = bombStock();
   power.bombTimer = 0;
   power.bombShields = [];
 }

@@ -41,6 +41,15 @@ const campaignUI = (() => {
     $("stagePrev").disabled=rail.scrollLeft<2;
     $("stageNext").disabled=rail.scrollLeft+rail.clientWidth>=rail.scrollWidth-2;
   }
+  let pendingShipRun=null;
+  const restoreDev=new Map();
+  function openShips(id,round=1,phase=""){
+    pendingShipRun={id,round,phase};
+    restoreDev.set(id,{round,phase});
+    shipPicker.open(id,id===1?"原点の連戦":IMPACT_TITLE,developerEnabled);
+    show("ships");
+    shipPicker.focus();
+  }
   function renderStages(){
     const prev=rail.scrollLeft;
     const createStageLabel=label;
@@ -66,11 +75,28 @@ const campaignUI = (() => {
             const option=createStageLabel("option",pad(i+1)+" / "+enemy.name);
             option.value=String(i+1);pick.append(option);
           });
-          wrap.append(pick);card.append(wrap);
-          start.textContent="選んだ敵から開始";
-          start.addEventListener("click",()=>{if(gameState==="title"&&screen==="stages"&&developerEnabled)startGame(id,Number(pick.value));});
+          const phaseWrap=createStageLabel("label","開始フェーズ","dev-round-picker");
+          const phase=document.createElement("select");
+          phaseWrap.append(phase);
+          const refresh=()=>{
+            const type=(id===1?ENEMY_TYPES:IMPACT_OPPONENTS)[Number(pick.value)-1]?.type;
+            const options=DEV_BOSS_PHASES[type]||[];
+            phaseWrap.hidden=!options.length;
+            phase.replaceChildren();
+            const entry=createStageLabel("option","ボス戦の最初から");entry.value="";phase.append(entry);
+            for(const [key,title] of options){
+              const entry=createStageLabel("option",title);entry.value=key;phase.append(entry);
+            }
+          };
+          const lastPick=restoreDev.get(id);
+          if(lastPick)pick.value=String(lastPick.round);
+          pick.addEventListener("change",refresh);refresh();
+          if(lastPick&&[...phase.options].some(o=>o.value===lastPick.phase))phase.value=lastPick.phase;
+          wrap.append(pick);card.append(wrap,phaseWrap);
+          start.textContent="選んだ敵・フェーズで機体選択";
+          start.addEventListener("click",()=>{if(gameState==="title"&&screen==="stages"&&developerEnabled)openShips(id,Number(pick.value),phase.value);});
         }else{
-          start.addEventListener("click",()=>{if(gameState==="title"&&screen==="stages"&&unlocked(id))startGame(id);});
+          start.addEventListener("click",()=>{if(gameState==="title"&&screen==="stages"&&unlocked(id))openShips(id);});
         }
         card.append(start);
       }
@@ -119,9 +145,10 @@ const campaignUI = (() => {
     }
   }
   function applyWardrobe(patch,text,focusKey){
-    if(screen!=="wardrobe"||gameState!=="title")return;
+    if(!["wardAppearance","wardSkills"].includes(screen)||gameState!=="title")return;
+    const wardrobeStatus=$(screen==="wardAppearance"?"wardrobeStatus":"wardSkillsStatus");
     const okay=developerEnabled?(devLoadout={...loadout(),...patch},true):saveProgress({...progress,...patch});
-    $("wardrobeStatus").textContent=okay?text+(developerEnabled?"（DEV・保存なし）":""):"保存できなかったため、装備は変えていません。";
+    wardrobeStatus.textContent=okay?text+(developerEnabled?"（DEV・保存なし）":""):"保存できなかったため、装備は変えていません。";
     renderWardrobe();
     for(const b of $("wardrobeAccessories").querySelectorAll("button")){
       if(b.dataset.equipKey===focusKey){b.focus();return;}
@@ -129,7 +156,7 @@ const campaignUI = (() => {
     for(const b of $("wardrobeSkills").querySelectorAll("button")){
       if(b.dataset.equipKey===focusKey){b.focus();return;}
     }
-    $("wardrobeStatus").focus();
+    wardrobeStatus.focus();
   }
   function equipButton(name,key,pressed,disabled,action){
     const b=label("button",name);b.type="button";b.dataset.equipKey=key;
@@ -189,34 +216,90 @@ const campaignUI = (() => {
   rail.addEventListener("scroll",scrollButtons,{passive:true});
   rail.addEventListener("keydown",e=>{
     if(e.target.closest?.("select"))return;
-    if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();moveRail(e.key==="ArrowLeft"?-1:1);}
+    if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();playMenuCue("move");moveRail(e.key==="ArrowLeft"?-1:1);}
   });
   window.addEventListener("resize",scrollButtons);
   for(const btn of deck.querySelectorAll("[data-route]"))btn.addEventListener("click",()=>show(btn.dataset.route));
+  $("launchShip").addEventListener("click",()=>{
+    if(gameState!=="title"||screen!=="ships"||!pendingShipRun)return;
+    const {id,round,phase}=pendingShipRun;
+    startGame(id,round,phase,shipPicker.current());
+  });
+
+  const machineOptions=[
+    ["hp",2,"HP\u6210\u9577","\u6a5f\u4f53\u30ec\u30d9\u30eb\u306b\u5fdc\u3058\u305f\u6700\u5927HP\u5897\u52a0"],
+    ["lv5",5,"Lv5\u5f37\u5316","\u6a5f\u4f53\u3054\u3068\u306e\u8ffd\u52a0\u52b9\u679c"],
+    ["lv10",10,"Lv10\u5f37\u5316","\u6a5f\u4f53\u3054\u3068\u306e\u6700\u7d42\u8ffd\u52a0\u52b9\u679c"]
+  ];
+  const machineEffects={standard:["\u56de\u8ee2\u76fe\u304c2\u679a","\u30b7\u30e7\u30c3\u30c82\u767a\u540c\u6642"],shooter:["オプション＋1・毎秒15発","さらに＋1・両方ONで毎秒20発（Lv5 OFFなら15発）"],parry:["\u30d1\u30ea\u30a3\u5224\u5b9a\u7bc4\u56f2\u304c\u5e83\u304c\u308b","\u30d1\u30ea\u30a3\u53d7\u4ed8\u6642\u9593\u304c\u5ef6\u3073\u308b"],beginner:["\u706b\u529b25\uff05 \u2192 50\uff05","\u88ab\u5f3e\u53d6\u308a\u6d88\u3057\u738720\uff05 \u2192 50\uff05"]};
+  function renderMachines(focusKey){
+    const wrap=$("wardMachines"), status=$("wardMachinesStatus");
+    wrap.replaceChildren();
+    for(const id of SHIP_IDS){
+      const view=shipProgress.view(id,developerEnabled), card=label("article","","ward-machine");
+      card.style.setProperty("--machine",SHIP_COLORS[id]);
+      const head=label("header","","machine-head");
+      head.append(label("h3",SHIP_LABELS[id]),label("strong",(developerEnabled?"DEV / ":"")+"Lv "+view.level,"machine-level"));
+      const xp=label("div","","machine-xp");
+      const meter=document.createElement("progress");
+      meter.max=view.needed||1;
+      meter.value=view.needed?view.xp:1;
+      meter.setAttribute("aria-label",SHIP_LABELS[id]+"\u306e\u6b21\u30ec\u30d9\u30eb\u307e\u3067\u306e\u7d4c\u9a13\u5024");
+      xp.append(label("span",view.needed?view.xp+" / "+view.needed+" XP":"\u6700\u5927\u30ec\u30d9\u30eb"),label("span",developerEnabled?"DEV / \u4eee\u89e3\u653e":"\u7d2f\u8a08 "+view.total+" XP"),meter);
+      const rows=label("div","","machine-rows");
+      for(const [key,lv,name,note] of machineOptions){
+        const unlocked=view.level>=lv;
+        const item=label("div","","machine-option");
+        const text=label("div","");
+        const effect=key==="hp"?(unlocked?"\u73fe\u5728\u306e\u6700\u5927HP \uff0b"+(view.hpBonus||0):"\u6a5f\u4f53\u30ec\u30d9\u30eb\u306b\u5fdc\u3058\u3066\u6700\u5927HP\u304c\u5897\u52a0"):machineEffects[id][key==="lv5"?0:1];
+        text.append(label("b",name),label("small",effect));
+        const button=label("button",unlocked?(view.toggles[key]?"ON":"OFF"):"Lv "+lv+" \u3067\u89e3\u653e");
+        button.type="button";button.dataset.machineToggle=id+":"+key;button.disabled=!unlocked;
+        button.setAttribute("aria-label",SHIP_LABELS[id]+"\u30fb"+name+(unlocked?"":"\u3001Lv "+lv+" \u3067\u89e3\u653e"));
+        if(unlocked)button.setAttribute("aria-pressed",String(view.toggles[key]));
+        button.addEventListener("click",()=>{
+          if(screen!=="wardMachines"||gameState!=="title")return;
+          if(!shipProgress.toggle(id,key,developerEnabled)){status.textContent="\u6a5f\u4f53\u8a2d\u5b9a\u3092\u4fdd\u5b58\u3067\u304d\u307e\u305b\u3093\u3067\u3057\u305f\u3002";return;}
+          const now=shipProgress.view(id,developerEnabled).toggles[key];
+          status.textContent=SHIP_LABELS[id]+"\u306e"+name+"\u3092"+(now?"ON":"OFF")+(developerEnabled?"\u306b\u3057\u307e\u3057\u305f\uff08\u8a66\u904a\u306e\u307f\uff09\u3002":"\u306b\u3057\u307e\u3057\u305f\u3002");
+          renderMachines(id+":"+key);
+        });
+        item.append(text,button);rows.append(item);
+      }
+      card.append(head,xp,rows);wrap.append(card);
+    }
+    if(focusKey)[...wrap.querySelectorAll("button")].find(b=>b.dataset.machineToggle===focusKey)?.focus({preventScroll:true});
+  }
   function show(next,focus=true){
     if(next==="developer"&&!developerVisible)return;
     if(next!=="combat"&&!pages.some(p=>p.dataset.screen===next))return;
+    if(screen==="replays"&&next!=="replays")clearReplay.closeArchive();
+    if(screen==="input"&&next!=="input")controls.close();
     screen=next;
     deck.dataset.current=next;
     deck.hidden=next==="combat";
     combat.hidden=next!=="combat";
     for(const page of pages)page.hidden=page.dataset.screen!==next;
+    if(next==="input")controls.open();
+    if(next==="controls")updateControlManual();
     if(next==="stages")renderStages();
+    if(next==="replays")clearReplay.openArchive();
     if(next==="shop"){
       $("shopStatus").textContent=developerEnabled?"開発者モードでは更衣室で全アイテムを試せます。コイン・所持データは変更しません。":!saveAllowed?saveMessage:"購入したアイテムは更衣室から装着できます。";
       renderShop();
     }
-    if(next==="wardrobe"){
-      $("wardrobeStatus").textContent=developerEnabled?"開発者モード：試着・装着はこのタブ内だけです。":saveAllowed?"":saveMessage;
+    if(next==="wardAppearance"||next==="wardSkills"){
+      $(next==="wardAppearance"?"wardrobeStatus":"wardSkillsStatus").textContent=developerEnabled?"開発者モード：試着・装着はこのタブ内だけです。":saveAllowed?"":saveMessage;
       renderWardrobe();
     }
+    if(next==="wardMachines"){$("wardMachinesStatus").textContent=developerEnabled?"DEV / \u5168\u6a5f\u4f53Lv10\u3002\u5207\u66ff\u306f\u3053\u306e\u30bf\u30d6\u306e\u8a66\u904a\u306e\u307f\u3002":"";renderMachines();}
     if(focus){
-      if(next==="combat")canvas.focus({preventScroll:true});
+      if(next==="combat"){window.scrollTo({top:0,left:0,behavior:"instant"});canvas.focus({preventScroll:true});}
       else deck.querySelector("[data-screen='"+next+"'] [tabindex='-1']")?.focus({preventScroll:true});
     }
   }
   document.addEventListener("keydown",e=>{
-    if(gameState!=="title"||screen==="combat"||e.repeat)return;
+    if(document.body.dataset.boot!=="ready"||gameState!=="title"||screen==="combat"||e.repeat)return;
     if(screen==="options" && e.ctrlKey && e.shiftKey && !e.altKey && !e.metaKey && e.code==="F8"){
       e.preventDefault();
       developerVisible=true;
@@ -225,9 +308,12 @@ const campaignUI = (() => {
       if(!developerAuthorized)$("developerCode").focus();
       return;
     }
-    if(e.key==="Escape"&&screen!=="home") show(["controls","enemies","developer"].includes(screen)?"options":"home");
+    if(e.key==="Escape"&&screen!=="home") {
+      playMenuCue("back");
+      show((screen==="replays"||screen==="ships")?"stages":["controls","input","enemies","developer"].includes(screen)?"options":["wardAppearance","wardSkills","wardMachines"].includes(screen)?"wardrobe":"home");
+    }
     if(e.key==="Enter"&&screen==="home"&&!e.target?.closest?.("button,a,input")){
-      e.preventDefault();show("stages");
+      e.preventDefault();playMenuCue("confirm");show("stages");
     }
   });
   $("developerLogin").addEventListener("submit",e=>{
@@ -290,6 +376,7 @@ const campaignUI = (() => {
   return {
     show,
     begin(stage){runStage=stage;rewarded=false;testRun=developerEnabled;show("combat");},
+    shiftShip(dir){return screen==="ships"&&shipPicker.move(dir);},
     isDeveloperEnabled(){return developerEnabled;},
     isTestRun(){return testRun;},
     hasSkill(id){return skillIds.has(id)&&loadout().equippedSkills.includes(id);},

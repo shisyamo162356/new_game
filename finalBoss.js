@@ -114,7 +114,7 @@ function nextFinalAttack(e) {
 
 // 間違った攻撃はその場で返す。持続接触する盾だけ連続判定を抑える。
 function finalAcceptHit(e,attack,b=null) {
-  const family=attack==="reflected" ? "bullet" : attack;
+  const family=shipIs("shooter")&&attack==="bullet"&&e.weak==="shield"?"shield":attack==="reflected" ? "bullet" : attack;
   if(!FINAL_WEAK[family] || !finalDuelIsOpen(e) || e.hitTimer>1e-9) return 0;
   if(family!==e.weak){
     if(family!=="shield" || (e.counterWait<=0 && e.stolenTime<=0))
@@ -122,7 +122,13 @@ function finalAcceptHit(e,attack,b=null) {
     return 0;
   }
   if(e.sealWait>1e-9)return 0;
-  e.hp=Math.max(FINAL_SEAL_HP,e.hp-1);
+  return applyFinalShipStep(e,1);
+}
+function finalShipBurst(e){return applyFinalShipStep(e,2);}
+function applyFinalShipStep(e,n){
+  const total=shipRequirement(FINAL_HP-FINAL_SEAL_HP);
+  e.validShipSteps=Math.min(total,(e.validShipSteps??0)+n);
+  e.hp=e.validShipSteps>=total?FINAL_SEAL_HP:FINAL_HP-(FINAL_HP-FINAL_SEAL_HP)*e.validShipSteps/total;
   e.hitTimer=.45;
   e.sealWait=FINAL_HIT_GAP;
   createHitEffect(e.x+e.w/2,e.y+e.h/2);
@@ -194,32 +200,35 @@ function startFinalSurvival(e,phase) {
     triggerStompShake();
     playSfx("frenzy");
   }
-  setFinalMove(e,phase,phase==="warning" ? FINAL_WARNING_TIME : phase==="cataclysm" ? FINAL_LAST_STAND_TIME : 20);
+  setFinalMove(e,phase,phase==="warning" ? FINAL_WARNING_TIME : shipEndurance(phase==="cataclysm" ? FINAL_LAST_STAND_TIME : 20));
 }
 
 function finalWave(e) {
   if(!finalIsSurvival(e))return null;
   const last=e.move==="cataclysm";
-  const timeline=last ? FINAL_LAST_LASERS : FINAL_LASERS;
-  let wave=timeline.findIndex(slot=>e.attackClock<slot.at+slot.sweep);
+  const basis=last ? FINAL_LAST_LASERS : FINAL_LASERS;
+  const time=e.attackClock/shipEndurance(1);
+  const timeline=basis;
+  let wave=timeline.findIndex(slot=>time<slot.at+slot.sweep);
   if(wave<0)wave=timeline.length-1;
   const slot=timeline[wave];
   const start=wave ? timeline[wave-1].at+timeline[wave-1].sweep : 0;
   const dirs=last ? ["right","down","left","up","right","up","left"]
     : e.move==="mixed" ? ["down","left","up","right","down","left","up","right"] : ["right","down","left","up","right","down","left","up"];
   const moves=last ? [false,true,true,false,true,true,true] : [false,true,true,false,false,true,true,true];
-  return {wave,elapsed:e.attackClock-start,lead:slot.at-start,
-    fireElapsed:e.attackClock-slot.at,sweep:slot.sweep,dir:dirs[wave],
+  return {wave,elapsed:time-start,lead:slot.at-start,
+    fireElapsed:time-slot.at,sweep:slot.sweep,dir:dirs[wave],
     moveToLive:moves[wave],frenzy:last || wave>=4};
 }
 
 function finalSafeWindow(e) {
   if(!finalHasDanmaku(e))return null;
   const cycle=e.move==="cataclysm" ? FINAL_LAST_SAFE : FINAL_SAFE_CYCLE;
+  const time=e.attackClock/shipEndurance(1);
   let id=0;
-  while(id+1<cycle.length && e.attackClock>=cycle[id+1].at)id++;
+  while(id+1<cycle.length && time>=cycle[id+1].at)id++;
   const slot=cycle[id];
-  return {id,until:slot.check-e.attackClock,cells:safeCells(slot.pattern,slot.variant)};
+  return {id,until:slot.check-time,cells:safeCells(slot.pattern,slot.variant)};
 }
 
 function currentLaser(e) {
@@ -274,10 +283,10 @@ function chargeFinalFinish() {
   const e=findFinalBoss();
   if(gameState!=="play"||e?.move!=="finishCharge")return false;
   e.finishClicks++;
-  const level=e.finishClicks/FINAL_FINISH_CLICKS;
+  const level=e.finishClicks/shipRequirement(FINAL_FINISH_CLICKS);
   e.gatherRings.push({life:.68,total:.68,radius:Math.hypot(WORLD.width,WORLD.height)+22,level});
   playSfx("finishCharge",level);
-  if(e.finishClicks>=FINAL_FINISH_CLICKS)setFinalMove(e,"finishBurst",4.6);
+  if(e.finishClicks>=shipRequirement(FINAL_FINISH_CLICKS))setFinalMove(e,"finishBurst",4.6);
   return true;
 }
 
@@ -400,17 +409,20 @@ function drawTutorialHud() {
   if (!e) return;
   const step=bossStep(e);
   const lesson=e.recoveryLesson;
-  const text={shield:"近づいて、回転する青い盾を当てる", stomp:shieldEnabled?"Eで盾をOFFにしてから踏みつける":"盾OFF：W / Spaceで跳ぶ → 上から踏む",
-    bullet:shieldEnabled?"敵を狙ってクリック。ショットを1発当てる":"Eで盾をONに戻してから、ショットを当てる"};
+  const text={shield:"近づいて、回転する青い盾を当てる", stomp:shieldEnabled?controlLabel("guard")+" で盾をOFFにしてから踏みつける":"盾OFF："+controlLabel("jump")+" で跳ぶ → 上から踏む",
+    bullet:shieldEnabled?(controls.inputDevice()==="gamepad"?"右スティックで狙い "+controlLabel("primary")+" で撃つ":"敵を狙ってクリック。ショットを1発当てる"):controlLabel("guard")+" で盾をONに戻してから、ショットを当てる"};
   ctx.save();
   ctx.fillStyle="#15203b";
   ctx.fillRect(108,90,424,44);
   ctx.fillStyle=lesson?"#78f5c5":step.color;
   ctx.font="bold 14px sans-serif";
   ctx.textAlign="center";
-  ctx.fillText("チュートリアル　"+(lesson ? 4 : e.maxHp-e.hp+1)+"/4",320,108);
+  ctx.fillText("チュートリアル　"+(lesson==="focus"?4:lesson?5:e.maxHp-e.hp+1)+"/5",320,108);
   ctx.fillStyle="#e8eeff";
-  ctx.fillText(lesson==="heal"?"右クリックで全回復（練習は回数を消費しない）":lesson?"回復の練習：まずは避けられない弾幕演出":text[step.attack],320,125);
+  if(!lesson&&shipIs("shooter")&&step.attack==="shield")text.shield="敵を狙ってショット長押しで追尾弾";
+  if(!lesson&&shipIs("beginner")&&step.attack==="stomp")text.stomp="三枚盾はそのまま。敵を上から踏む";
+  if(shipParryLesson(e))text.bullet="接触寸前に "+shipPrimaryLabel()+" でパリィ";
+  ctx.fillText(lesson==="focus"?focusLessonHint():lesson==="heal"?(controls.inputDevice()==="gamepad"?controlLabel("heal"):"右クリック / "+controlLabel("heal"))+" で全回復":lesson?"回復の練習：まずは避けられない弾幕演出":text[step.attack],320,125,414);
   ctx.restore();
 }
 
@@ -496,13 +508,13 @@ function drawFinalHud(){
     sub=direction[w.dir]+(w.moveToLive?"：動き続ける":"：止まる")+cue;
   }
   if(e.move==="finishCharge"){
-    msg="ダウン！　左クリック連打";
-    sub="フィニッシュ充填 "+e.finishClicks+" / "+FINAL_FINISH_CLICKS;
+    msg="ダウン！　"+(controls.inputDevice()==="gamepad"?controlLabel("primary"):"左クリック")+"連打";
+    sub="フィニッシュ充填 "+e.finishClicks+" / "+shipRequirement(FINAL_FINISH_CLICKS);
   }
   if(e.move==="finishBurst") {msg="月華を貫け";sub=""; }
   const cx=WORLD.width/2;
   ctx.save();ctx.textAlign="center";ctx.fillStyle="#21132dea";ctx.fillRect(cx-139,8,278,67);
-  ctx.font="bold 12px sans-serif";ctx.fillStyle="#ffe4f0";ctx.fillText("月華の刃　HP "+e.hp+" / "+e.maxHp,cx,24);
+  ctx.font="bold 12px sans-serif";ctx.fillStyle="#ffe4f0";ctx.fillText("月華の刃　HP "+Number(e.hp.toFixed(2))+" / "+e.maxHp,cx,24);
   ctx.fillStyle="#552941";ctx.fillRect(cx-115,30,230,5);
   ctx.fillStyle="#ff759a";ctx.fillRect(cx-115,30,230*e.hp/e.maxHp,5);
   ctx.font="bold 15px sans-serif";ctx.fillStyle=color;ctx.fillText(msg,cx,53);
@@ -563,7 +575,7 @@ function drawFinalGather(){
   const e=findFinalBoss();
   if(!e || (e.move!=="finishCharge" && e.move!=="finishBurst"))return;
   const x=player.x+player.w/2,y=player.y+player.h/2;
-  const level=e.finishClicks/FINAL_FINISH_CLICKS;
+  const level=e.finishClicks/shipRequirement(FINAL_FINISH_CLICKS);
   if(level<=0)return;
   ctx.save();
   const glow=ctx.createRadialGradient(x,y,2,x,y,20+level*48);

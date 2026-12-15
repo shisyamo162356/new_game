@@ -1,0 +1,25 @@
+{
+  "id": "./index.html",
+  "name": "踏破 II - STOMP RUSH",
+  "short_name": "STOMP RUSH II",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "lang": "ja",
+  "theme_color": "#101c2c",
+  "background_color": "#0d1523",
+  "icons": [
+    {
+      "src": "app-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "app-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

@@ -33,8 +33,10 @@ function initImpactEnemy(e){
   if(e.type==="impactForge")initForgeBoss(e);
   if(e.type==="impactLesson")e.x=478;
   if(e.type==="impactChime"){e.chimeFirst=true;e.chimeWallMade=false;}
-  if(e.type==="impactArmor")e.chains=IMPACT_CHAIN_ROOTS.map(([x,y])=>({x,y,hp:IMPACT_CHAIN_HP,flash:0}));
-  if(e.type==="impactDice"){e.diceFace=0;e.dicePending=0;e.diceClock=null;}
+  if(["impactChime","impactBud"].includes(e.type))e.hp=e.maxHp=shipRequirement(e.maxHp);
+  if(e.type==="impactArmor")e.armor=shipRequirement(3);
+  if(e.type==="impactArmor")e.chains=IMPACT_CHAIN_ROOTS.map(([x,y])=>({x,y,hp:shipRequirement(IMPACT_CHAIN_HP),flash:0}));
+  if(e.type==="impactDice"){e.diceFace=0;e.dicePending=0;e.diceClock=null;e.diceCrossSeen=false;e.diceWeave=null;}
   return e;
 }
 function impactRespawnDecoys(e){
@@ -46,7 +48,7 @@ function impactRespawnDecoys(e){
     vx:(i%2===0?1:-1)*(42+i*4),wait:.45+i*.12
   }));
 }
-function impactHitboxOpen(e){return e.type!=="impactLesson"&&(e.type!=="impactMole"||e.open>0)&&(e.type!=="impactForge"||forgeIsOpen(e));}
+function impactHitboxOpen(e){return e.type!=="impactLesson"&&e.type!=="impactChime"&&(e.type!=="impactMole"||e.open>0)&&(e.type!=="impactForge"||forgeIsOpen(e));}
 function onImpactLanding(x,height=0){
   if(activeStage!==2||impact.cooldown>0||gameState!=="play")return;
   const heavy=height>=IMPACT_HEAVY_HEIGHT;
@@ -54,6 +56,7 @@ function onImpactLanding(x,height=0){
   const mole=enemies.find(e=>e.alive&&e.type==="impactMole");
   impact.waves.push({x,dist:0,last:0,hit:false,heavy,range:heavy?IMPACT_HEAVY_RANGE:IMPACT_RANGE,wall:impact.seam,molePhase:mole?.molePhase});
   triggerStompShake();playSfx("stomp");
+  forgeShockFinalCluster(forgeBoss(),x);
   if(heavy){playSfx("chargeHigh");impactRing(x,floor.y,120,.35,"#fff1a5");}
   const e=enemies.find(e=>e.alive&&e.type==="impactSeam");
   const lesson=enemies.find(actor=>actor.alive&&actor.type==="impactLesson");
@@ -68,9 +71,10 @@ function onImpactLanding(x,height=0){
   if(e&&!impact.trap&&(x<impact.seam)!==(impactCenter(e)<impact.seam))impactStartTrap(x);
 }
 function impactRoll(e,dir){e.turnDir=dir;e.face=(e.face+dir+4)%4;e.turn=IMPACT_TURN;}
-function impactDamage(e,n,source){
-  if(e.type==="impactForge")return forgeCoreDamage(e,n,source);
-  if(!e.alive||e.hitTimer>0||n<=0)return 0;
+function impactHomingPierces(e){return ["impactFace","impactSeam","impactMole","impactBrace","impactArmor","impactSpring"].includes(e.type);}
+function impactDamage(e,n,source,rapid=false,wave=false){
+  if(e.type==="impactForge")return forgeCoreDamage(e,shipDamage(n),source,rapid);
+  if(!e.alive||(!rapid&&e.hitTimer>0)||n<=0)return 0;
   const weak=e.turn<=0&&e.face===0;
   const valid=e.type==="impactFace"||e.type==="impactSeam"?source==="stomp"&&weak:
     e.type==="impactMole"||e.type==="impactBrace"?e.open>0&&["stomp","bullet","shield","reflected"].includes(source):
@@ -78,19 +82,21 @@ function impactDamage(e,n,source){
     e.type==="impactSpring"?source==="bullet"&&e.lifted:
     e.type==="impactChime"?source==="resonance":e.type==="impactBud"?source==="bud":
     false;
-  if(!valid)return 0;
-  e.hp--;e.hitTimer=.22;
+  const piercing=rapid&&source==="bullet"&&impactHomingPierces(e);
+  if(!valid&&!piercing)return 0;
+  const lost=Math.min(e.hp,["bud","resonance"].includes(source)?1:shipDamage(rapid||wave?n:1));
+  e.hp=Math.max(0,Number((e.hp-lost).toFixed(6)));e.hitTimer=rapid?.075:.22;
   createHitEffect(impactCenter(e),e.y+e.h/2);
   if(e.hp<=0){
     if(e.type==="impactChime")e.chimeOutro=.95;
     else finishEnemy(e);
   }
-  else if(e.type==="impactFace"||e.type==="impactSeam")impactRoll(e,2);
-  else if(e.type==="impactMole"){
+  else if(!piercing&&(e.type==="impactFace"||e.type==="impactSeam"))impactRoll(e,2);
+  else if(e.type==="impactMole"&&!rapid){
     e.open=0;e.tell=0;e.wait=.54;e.molePhase++;if(source==="stomp")e.moleStomps++;
     impactRespawnDecoys(e);impactRing(impactCenter(e),floor.y,46,.33,"#9fd183");
   }
-  return 1;
+  return lost;
 }
 function impactAcceptWave(e,w){
   if(e.turn>0)return;
@@ -270,7 +276,7 @@ function impactTryChainShot(b){
   if(!root)return false;
   b.alive=false;root.hp--;root.flash=.10;
   createHitEffect(b.x+b.w/2,b.y+b.h/2);
-  if(root.hp===0){
+  if(root.hp<=0){
     impactRing(root.x,root.y,54,.46,"#affff3");
     if(e.chains.every(k=>k.hp===0)){
       impactCrackArmor(e,0);
@@ -286,7 +292,7 @@ function impactArmorShield(e){
 }
 function impactTryArmorReflect(b){
   const e=enemies.find(k=>k.alive&&k.type==="impactArmor"&&k.armor>0);
-  if(!e||b.owner!=="player"||!aabb(b,impactArmorShield(e))||
+  if(!e||b.owner!=="player"||(b.shipHoming&&!b.wasHostile)||!aabb(b,impactArmorShield(e))||
       (b.lastEnemy>0&&b.lastEnemyId===e.id)||b.vx*e.facing>=0)return false;
   const shield=impactArmorShield(e);
   const a=Math.atan2(player.y+player.h/2-b.y-b.h/2,impactPlayerX()-b.x-b.w/2);
@@ -301,7 +307,8 @@ const IMPACT_LESSONS=[
   ["弱い衝撃波","低い位置から S / ↓ で急降下して着地"],
   ["強い衝撃波","二段ジャンプの高い位置から S / ↓ で急降下"],
   ["追尾チャクラムを撃つ","ピンクの刃に照準を合わせてクリック"],
-  ["紫弾を撃って壁を作る","反射できない紫弾をショットで壊す"]
+  ["紫弾を撃って壁を作る","反射できない紫弾をショットで壊す"],
+  ["低速移動","細かく動いて弾のすき間を抜ける"]
 ];
 function advanceImpactLesson(e){
   e.lesson++;
@@ -311,7 +318,7 @@ function advanceImpactLesson(e){
     const x=impactClamp(impactPlayerX()<320?impactPlayerX()+125:impactPlayerX()-125,25,615);
     const b=impactBellBullet(e,x,floor.y-50,0,false);
     Object.assign(b,{vx:0,vy:0,impactLesson:true});
-  }else if(e.lesson===4)e.lessonOutro=1.8;
+  }else if(e.lesson===5)e.lessonOutro=1.25;
   playSfx("chargeHigh");
 }
 function impactTryShootHazard(b){
@@ -367,6 +374,10 @@ function impactResonate(e){
 }
 function updateImpactSpecialEnemy(e,dt){
   if(e.type==="impactLesson"&&e.lesson===4){
+    if(practiceFocusMove(e,dt))advanceImpactLesson(e);
+    return;
+  }
+  if(e.type==="impactLesson"&&e.lesson===5){
     e.lessonOutro-=dt;
     if(e.lessonOutro<=0){e.hp=0;finishEnemy(e);}
     return;
@@ -525,13 +536,8 @@ function drawImpactWorld(){
     ctx.fillText(impact.bellWall.time.toFixed(1)+"s",impactClamp(x+w/2,20,WORLD.width-20),16);
     ctx.globalAlpha=1;
   }
-  if(e?.type==="impactLesson"){
-    ctx.textAlign="center";ctx.fillStyle="#eafff6";ctx.font="bold 16px system-ui";
-    ctx.fillText(e.lesson===4?"練習完了":(e.lesson+1)+"/4  "+IMPACT_LESSONS[e.lesson][0],320,55);
-    ctx.font="13px system-ui";ctx.fillStyle="#a7eadd";
-    ctx.fillText(e.lesson===4?"壁は3秒間、敵弾を消す。次は転面ブロック。":IMPACT_LESSONS[e.lesson][1],320,77);
-  }
   if(e?.diceClock)drawImpactDiceClock(e.diceClock);
+  if(e?.diceWeave)drawImpactDiceWeave(e.diceWeave);
   drawImpactDiceFx();
   if(e?.type==="impactBud")drawImpactCanopy(e);
   for(const w of impact.waves){
@@ -625,12 +631,12 @@ function drawImpactEnemy(e){
   }
   ctx.restore();
   if(e.type==="impactArmor")drawImpactArmor(e);
-  drawEnemyHp(e);
+  if(e.type!=="impactDice")drawEnemyHp(e);
   const ready=(hasFace&&e.type!=="impactDice"&&e.face===0&&e.turn===0)||((e.type==="impactMole"||e.type==="impactBrace")&&e.open>0)||(e.type==="impactArmor"&&e.armor===0);
   ctx.save();ctx.textAlign="center";ctx.font="bold 12px system-ui";
   if(ready||e.type==="impactDice"||e.type==="impactBrace"||e.type==="impactSpring"){
     ctx.fillStyle=ready?"#fff1a3":"#e0f6ef";
-    ctx.fillText(ready?"▼ 踏み時":e.type==="impactDice"?e.rolls+" / 5"+(e.turn===0&&e.diceFace?"　"+e.diceFace+": "+IMPACT_DICE_LABELS[e.diceFace-1]:""):e.type==="impactBrace"?(e.elapsed%2.5>=1.68?"今：床衝撃":"足を上げるまで待つ"):"浮いたらショット",x,e.y-34);
+    ctx.fillText(ready?"▼ 踏み時":e.type==="impactDice"?e.rolls+" / "+shipRequirement(5)+(e.turn===0&&e.diceFace?"　"+e.diceFace+": "+(e.diceFace===2&&e.diceWeaveResult?"目替わり・縫い目":IMPACT_DICE_LABELS[e.diceFace-1]):""):e.type==="impactBrace"?(e.elapsed%2.5>=1.68?"今：床衝撃":"足を上げるまで待つ"):"浮いたらショット",x,e.y-(e.type==="impactDice"?19:34));
   }
   ctx.restore();
 }

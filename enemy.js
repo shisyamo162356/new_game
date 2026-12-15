@@ -161,6 +161,16 @@ function resetEnemies(startRound=1) {
 }
 
 // 次の敵を出す
+function protectEnemyEntrance(enemy){
+  if(isGimmickBoss(enemy)||["enduranceBoss","finalBoss","impactForge","impactLesson","impactMole","impactChime"].includes(enemy.type))return;
+  enemy.entryGrace=.42;
+  const pcx=player.x+player.w/2,ecx=enemy.x+enemy.w/2;
+  const gap=(player.w+enemy.w)/2+64;
+  if(Math.abs(pcx-ecx)>=gap)return;
+  const left=16,right=WORLD.width-enemy.w-16;
+  enemy.x=pcx<WORLD.width/2?right:left;
+  if(enemy.speed>0)enemy.vx=enemy.x===right?-enemy.speed:enemy.speed;
+}
 function spawnEnemies(dt) {
   if (enemies.length >= MAX_ENEMIES) {
     return;
@@ -170,26 +180,27 @@ function spawnEnemies(dt) {
 
   if (spawnTimer >= nextSpawn) {
     const enemy = createEnemy();
+    protectEnemyEntrance(enemy);
     enemies.push(enemy);
     spawnTimer = 0;
   }
 }
 
 // 敵にダメージを与える共通関数
-function damageEnemy(enemy, damage, attackType) {
-  if(enemy.type.startsWith("impact"))return impactDamage(enemy,damage,attackType);
+function damageEnemy(enemy, damage, attackType,rapid=false) {
+  if(enemy.type.startsWith("impact"))return impactDamage(enemy,damage,attackType,rapid);
   if (enemy.recoveryLesson) return 0;
   if (enemy.alive && enemy.type==="finalBoss" && damage>0) return finalAcceptHit(enemy,attackType);
-  if (!enemy.alive || enemy.hitTimer > 0 || damage <= 0 ||
-      !canDamageEnemy(enemy, attackType)) return 0;
+  if (!enemy.alive || (!rapid&&enemy.hitTimer > 0) || damage <= 0 ||
+      (!canDamageEnemy(enemy, attackType)&&!(rapid&&attackType==="bullet"&&!isGimmickBoss(enemy)&&enemy.type!=="enduranceBoss"))) return 0;
 
-  const lost = Math.min(enemy.hp, enemy.type === "sequenceBoss" ? 1 : damage);
-  enemy.hp -= lost;
-  enemy.hitTimer = ENEMY_HIT_TIME;
+  const lost = Math.min(enemy.hp, enemy.type === "sequenceBoss" ? 1 : shipDamage(damage));
+  enemy.hp = Math.max(0,Number((enemy.hp-lost).toFixed(6)));
+  enemy.hitTimer = rapid?.075:ENEMY_HIT_TIME;
 
   if (enemy.hp <= 0 && enemy.type==="sequenceBoss") {
     enemy.hp=1;
-    enemy.recoveryLesson="barrage";
+    enemy.recoveryLesson="focus";
     enemy.lessonClock=0;
     clearRoundBullets();
   } else if (enemy.hp <= 0) finishEnemy(enemy);
@@ -199,12 +210,13 @@ function damageEnemy(enemy, damage, attackType) {
 function finishEnemy(enemy) {
   if (!enemy.alive) return;
   enemy.alive = false;
+  shipProgress.defeat(enemy);
   score++;
   clearRoundBullets();
   if(activeStage===2)clearImpactRound();
   if (enemy.type === "finalBoss" || (activeStage===2 && round===IMPACT_OPPONENTS.length)) {
     power.items = [];
-    if (gameState === "play" && player.hp > 0) campaignUI.clear();
+    if (gameState === "play" && player.hp > 0){campaignUI.clear();shipProgress.finish(true);}
     gameState = "win";
     return;
   }
@@ -219,6 +231,7 @@ function updateEnemies(dt) {
       continue;
     }
 
+    if(enemy.entryGrace>0)enemy.entryGrace=Math.max(0,enemy.entryGrace-dt);
     if(enemy.type.startsWith("impact")){updateImpactEnemy(enemy,dt);continue;}
     if(enemy.recoveryLesson){updateRecoveryLesson(enemy,dt);continue;}
     if (enemy.type === "enduranceBoss") {
@@ -363,7 +376,7 @@ function collideWithEnemies(prevBottom) {
 
     // 横や下から接触した場合
     } else if (
-      enemy.type !== "sequenceBoss" && enemy.type !== "finalBoss" && enemy.type !== "impactForge" && aabb(player, enemy)
+      (enemy.type !== "sequenceBoss"||shipParryLesson(enemy)) && enemy.type !== "finalBoss" && enemy.type !== "impactForge" && enemy.type !== "impactDice" && !(enemy.entryGrace>0) && aabb(player, enemy)
     ) {
       damagePlayerFromEnemy(enemy);
     }
