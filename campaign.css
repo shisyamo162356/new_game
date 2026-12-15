@@ -228,3 +228,33 @@ body[data-pad-ui="active"] :is(#bootGate,.campaign-deck,.pause-actions,.result-a
  outline:2px solid #ffda86;outline-offset:2px;box-shadow:0 0 0 4px #172436;
 }
 body[data-pad-ui="active"] :is(.stage-rail,.ship-rail){scroll-padding-inline:8px}
+
+/* Replay records: text identifies every achievement independently of color. */
+.replay-badged{--tag-green:#88f6a7;--tag-gold:#ffe483;--tag-red:#ff9099;--replay-edge:#51657f}
+.replay-badges{display:flex;flex-wrap:wrap;gap:.25rem .35rem;margin-top:.45rem;min-width:0}
+.replay-badge{--pill:#aaaeca;display:inline-flex;align-items:center;max-width:100%;padding:.17rem .40rem;border:1px solid currentColor;border-radius:3px;background:#10192b;color:var(--pill);font-size:.72rem;font-weight:820;line-height:1.25;white-space:nowrap}
+.replay-badge[data-badge="green"]{--pill:var(--tag-green)}
+.replay-badge[data-badge="gold"]{--pill:var(--tag-gold)}
+.replay-badge[data-badge="red"]{--pill:var(--tag-red)}
+.replay-badge-none{border-style:dashed;color:#adb9cb}
+.replay-badged[data-replay-palette="green"]{--replay-edge:var(--tag-green)}
+.replay-badged[data-replay-palette="gold"]{--replay-edge:var(--tag-gold)}
+.replay-badged[data-replay-palette="red"]{--replay-edge:var(--tag-red)}
+.replay-badged[data-replay-tier="1"]{border-top:2px solid var(--replay-edge)}
+.replay-badged[data-replay-palette="green-gold"]{--blend-a:var(--tag-green);--blend-b:var(--tag-gold)}
+.replay-badged[data-replay-palette="green-red"]{--blend-a:var(--tag-green);--blend-b:var(--tag-red)}
+.replay-badged[data-replay-palette="gold-red"]{--blend-a:var(--tag-gold);--blend-b:var(--tag-red)}
+.replay-badged[data-replay-tier="2"]{border:1px solid transparent;background:linear-gradient(#172439,#172439) padding-box,linear-gradient(115deg,var(--blend-a),#e4d9f5,var(--blend-b)) border-box;box-shadow:0 0 10px #a8c6f329}
+.replay-badged[data-replay-tier="3"]{border:2px solid transparent;background:linear-gradient(#18263d,#18263d) padding-box,linear-gradient(105deg,#ffc0d2,#fff2a5,#affbd1,#a1d7ff,#d3b7fa,#ffc0d2) border-box;background-size:auto,190% 100%;box-shadow:0 0 12px #c4b8fc4d}
+@media(prefers-reduced-motion:no-preference){.replay-badged[data-replay-tier="3"]{animation:replayRibbon 7s ease-in-out infinite alternate}}
+@keyframes replayRibbon{to{background-position:0 0,100% 0}}
+.replay-preview{margin-top:1.1rem;padding:.75rem;border:1px dashed #967d64;background:#131b2e}
+.replay-preview h3{margin:0;font-size:.96rem;color:#ffe4a6}
+.replay-preview p{margin:.3rem 0 .7rem;font-size:.76rem;color:#c1cde0}
+.replay-badge-samples{display:grid;gap:.5rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,178px),1fr))}
+.replay-badge-sample{padding:.50rem;border:1px solid #536782;border-radius:5px;min-width:0;min-height:58px}
+.replay-badge-sample strong{font:700 .68rem var(--mono);letter-spacing:.08em;color:#d5e2f6}
+
+.replay-legend{padding:.40rem .60rem;margin:.45rem 0;background:#17243b;border-left:2px solid #546880;color:#ccd9ed;font-size:.75rem;line-height:1.45}.replay-legend p{margin:.22rem 0}.replay-legend p:nth-child(1)>b{color:#88f6a7}.replay-legend p:nth-child(2)>b{color:#ffe483}.replay-legend p:nth-child(3)>b{color:#ff9099}
+
+.replay-preview-settings{margin-top:.6rem;font-size:.75rem}

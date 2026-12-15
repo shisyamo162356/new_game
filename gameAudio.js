@@ -20,7 +20,55 @@ for (const track of Object.values(soundtrack)) {
 const audioButton = document.getElementById("audioToggle");
 let audioEnabled = true, audioUnlocked = false, currentMusic = null, soundContext = null;
 let musicIntent = "";
+let replayPreviewPlaying=false;
+const replayPreviewVideo=document.getElementById("replayVideo");
+function setReplayPreviewPlaying(playing){
+  if(replayPreviewPlaying===playing)return;
+  replayPreviewPlaying=playing;
+  if(playing)currentMusic?.pause();
+  else{musicIntent="";syncGameAudio();}
+}
+replayPreviewVideo?.addEventListener("play",()=>setReplayPreviewPlaying(true));
+for(const type of ["pause","ended","emptied","error"])
+  replayPreviewVideo?.addEventListener(type,()=>setReplayPreviewPlaying(false));
 let sfxBus = null, sfxMaster = null;
+// Record the two game buses only. Never access microphones or system output.
+let replayAudioMix=null,replayMusicGain=null;
+const replayMusicInputs=new Map();
+function replayAttachMusic(track){
+  if(replayMusicInputs.has(track))return;
+  try{
+    const capture=track.captureStream?.()??track.mozCaptureStream?.();
+    if(!capture)return;
+    let input=null;
+    const refresh=()=>{
+      input?.disconnect();input=null;
+      if(!capture.getAudioTracks().length)return;
+      try{input=soundContext.createMediaStreamSource(capture);input.connect(replayMusicGain);}catch{}
+    };
+    capture.addEventListener("addtrack",refresh);
+    capture.addEventListener("removetrack",refresh);
+    replayMusicInputs.set(track,capture);
+    refresh();
+  }catch{}
+}
+function gameReplayAudioTrack(){
+  if(!soundContext||typeof soundContext.createMediaStreamDestination!=="function")return null;
+  try{
+    if(!replayAudioMix){
+      replayAudioMix=soundContext.createMediaStreamDestination();
+      initSfxBus();
+      sfxMaster.connect(replayAudioMix);
+      replayMusicGain=soundContext.createGain();
+      replayMusicGain.gain.value=volume.bgm/100;
+      replayMusicGain.connect(replayAudioMix);
+      // The media capture tap is before the element's volume control. Its
+      // corresponding mix gain applies the same setting to the recording.
+      for(const track of Object.values(soundtrack))if(track!==soundtrack.title)replayAttachMusic(track);
+    }
+    return replayAudioMix.stream.getAudioTracks()[0]?.clone()??null;
+  }catch{return null;}
+}
 const lastSfx = {};
 const sfx = {
   shot:         ["triangle", 480, 290, .055, .05, .060],
@@ -68,7 +116,7 @@ function unlockGameAudio() {
   syncGameAudio();
 }
 function syncGameAudio() {
-  if(document.body.dataset.boot==="pending")return;
+  if(document.body.dataset.boot==="pending"||replayPreviewPlaying)return;
   const onTitle=gameState==="title"&&!document.hidden;
   const battle = gameState==="play" || gameState==="pause";
   const wanted=audioEnabled?(onTitle?"title":audioUnlocked&&battle
@@ -323,6 +371,7 @@ for(const [key,ids] of Object.entries({bgm:["bgm","pauseBgm"],se:["se","pauseSe"
     refresh();
     if(key==="bgm"){
       for(const track of Object.values(soundtrack))track.volume=volume.bgm/100;
+      if(replayMusicGain)replayMusicGain.gain.value=volume.bgm/100;
       syncAudioLabel();
     }
     if(key==="se"&&sfxMaster)sfxMaster.gain.value=volume.se/100;

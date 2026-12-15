@@ -26,7 +26,7 @@ function useFullHeal(){
   const lesson=enemies.find(e=>e.alive&&e.type==="sequenceBoss"&&e.recoveryLesson);
   if(lesson && lesson.recoveryLesson!=="heal")return false;
   if(!lesson&&healsLeft<=0)return false;
-  if(!lesson)healsLeft--;
+  if(!lesson){healsLeft--;loseReplayBadge("noHeal");}
   const gain=shipMaxHp()-player.hp;
   player.hp=shipMaxHp();
   player.hitTimer=Math.max(player.hitTimer,.8);

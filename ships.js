@@ -326,14 +326,15 @@ function shipBurstTarget(e){
     if(finalDuelIsOpen(e))finalShipBurst(e);
     return;
   }
-  if(e.type==="impactDice"){impactDiceRoll(e,undefined,2);return;}
-  if(e.type==="impactArmor"&&e.armor>0){impactCrackArmor(e,0);return;}
+  if(e.type==="impactDice"){if(impactDiceRoll(e,undefined,2))loseReplayBadge("legit");return;}
+  if(e.type==="impactArmor"&&e.armor>0){loseReplayBadge("legit");impactCrackArmor(e,0);return;}
   if(e.type==="impactChime"){impactAcceptWave(e,{x:player.x+player.w/2,heavy:true});return;}
-  if(["impactBud","mirrorBoss"].includes(e.type)){shipDirect(e,2);return;}
-  if(["impactFace","impactSeam"].includes(e.type)&&e.face!==0){impactRoll(e,2);e.face=0;return;}
-  if(e.type==="impactMole"&&!e.open){e.open=3.9;e.tell=0;return;}
-  if(e.type==="impactBrace"&&!e.open){e.open=3.5;return;}
+  if(["impactBud","mirrorBoss"].includes(e.type)){loseReplayBadge("legit");shipDirect(e,2);return;}
+  if(["impactFace","impactSeam"].includes(e.type)&&e.face!==0){loseReplayBadge("legit");impactRoll(e,2);e.face=0;return;}
+  if(e.type==="impactMole"&&!e.open){loseReplayBadge("legit");e.open=3.9;e.tell=0;return;}
+  if(e.type==="impactBrace"&&!e.open){loseReplayBadge("legit");e.open=3.5;return;}
   if(e.type==="impactSpring"&&!e.lifted){impactAcceptWave(e,{x:player.x,heavy:true});return;}
+  if(["impactFace","impactSeam"].includes(e.type)&&e.turn>0)loseReplayBadge("legit");
   shipDirect(e,10);
 }
 function shipParryAction(){

@@ -253,13 +253,14 @@ const forgeCubeColor=()=>FORGE_CUBE_COLORS[Math.floor(Math.random()*FORGE_CUBE_C
 function forgeShipBurst(e){
   if(!e?.alive||e.type!=="impactForge")return false;
   if(e.phase==="duel"){
-    e.armorLeft=0;forgeOpenCore(e);
+    loseReplayBadge("legit");e.armorLeft=0;forgeOpenCore(e);
   }else if(e.phase==="core"){
     e.hitTimer=0;forgeCoreDamage(e,10,"reflected");
   }else if(e.phase==="cube"){
     const c=e.cube;
     for(let i=0;i<2&&!c.last&&c.intro<=0&&c.penalty<=0;i++){
       if(!forgeCubeTurn(e,forgeCubeDirection(c),true))break;
+      loseReplayBadge("legit");
     }
   }
   // Consume the burst on invulnerable scripted phases without skipping them.

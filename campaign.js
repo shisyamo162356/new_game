@@ -283,7 +283,7 @@ const campaignUI = (() => {
     if(next==="input")controls.open();
     if(next==="controls")updateControlManual();
     if(next==="stages")renderStages();
-    if(next==="replays")clearReplay.openArchive();
+    if(next==="replays")clearReplay.openArchive(developerEnabled);
     if(next==="shop"){
       $("shopStatus").textContent=developerEnabled?"開発者モードでは更衣室で全アイテムを試せます。コイン・所持データは変更しません。":!saveAllowed?saveMessage:"購入したアイテムは更衣室から装着できます。";
       renderShop();

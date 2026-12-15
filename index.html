@@ -70,7 +70,18 @@
     <section class="deck-page" data-screen="replays" hidden>
       <div class="deck-heading"><div><span class="eyebrow">ARCHIVE / CLEAR REPLAY</span><h2 tabindex="-1">クリアリプレイ</h2></div><button type="button" data-route="stages">← ステージ選択</button></div>
       <p id="replayArchiveStatus" class="deck-note" role="status"></p>
+      <div class="replay-legend" aria-label="達成条件の説明">
+        <p><b>回復なし</b>：全回復・吸収回復でHPを回復していない（チュートリアルの練習回復は除く）。</p>
+        <p><b>正攻法</b>：耐性・装甲・手順を飛ばす貫通やバーストなどを使っていない（機体ごとの正規の代替操作はOK）。</p>
+        <p><b>ノーダメ</b>：実際にHPを失っていない（演出でHPが減る練習は除く）。</p>
+      </div>
       <div id="replayList" class="replay-list"></div>
+      <section id="replayBadgePreview" class="replay-preview" aria-labelledby="replayBadgePreviewTitle" hidden>
+        <h3 id="replayBadgePreviewTitle">DEV / リプレイ称号プレビュー</h3>
+        <p>表示確認用の8パターン。録画・保存データには影響しません。</p>
+        <div id="replayBadgeSamples" class="replay-badge-samples"></div>
+        <button class="replay-preview-settings" type="button" data-route="developer">開発者設定へ ↗</button>
+      </section>
       <video id="replayVideo" controls playsinline preload="metadata" aria-label="クリアリプレイ動画" hidden></video>
       <a id="replayDownload" download hidden>動画をダウンロード ↗</a>
     </section>
@@ -263,6 +274,7 @@
     <script src="stage2Skills.js"></script>
     <script src="forgeBoss.js"></script>
     <script src="wardrobe.js"></script>
+    <script src="replayBadgeUI.js"></script>
     <script src="clearReplay.js"></script>
     <script src="phasePractice.js"></script>
     <script src="shipSelect.js"></script>

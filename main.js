@@ -121,6 +121,8 @@ function resetGame(startRound=1) {
 }
 
 // ゲーム開始
+let replayRunBadges=null;
+function loseReplayBadge(key){if((gameState==="play"||gameState==="win")&&replayRunBadges)replayRunBadges[key]=false;}
 function startGame(stageId=activeStage,startRound=1,phase="",ship=selectedShip) {
   if(![1,2].includes(stageId))return;
   selectedShip=SHIP_IDS.includes(ship)?ship:"standard";
@@ -133,7 +135,9 @@ function startGame(stageId=activeStage,startRound=1,phase="",ship=selectedShip) 
   campaignUI.begin(activeStage);
   gameState = "play";
   if(retryPhase)startDevBossPhase(enemies[0],retryPhase);
-  clearReplay.begin(activeStage,difficulty,campaignUI.isTestRun());
+  const test=campaignUI.isTestRun();
+  replayRunBadges=test?null:{noHeal:true,legit:true,noDamage:true};
+  clearReplay.begin(activeStage,difficulty,test);
 }
 
 function returnToStageScreen() {
@@ -472,7 +476,7 @@ function loop(now) {
   syncDifficulty();
   stageUI();
   draw();
-  clearReplay.frame(canvas,gameState);
+  clearReplay.frame(canvas,gameState,player.hp>0?replayRunBadges:null);
 
   requestAnimationFrame(loop);
 }

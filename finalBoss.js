@@ -124,7 +124,7 @@ function finalAcceptHit(e,attack,b=null) {
   if(e.sealWait>1e-9)return 0;
   return applyFinalShipStep(e,1);
 }
-function finalShipBurst(e){return applyFinalShipStep(e,2);}
+function finalShipBurst(e){loseReplayBadge("legit");return applyFinalShipStep(e,2);}
 function applyFinalShipStep(e,n){
   const total=shipRequirement(FINAL_HP-FINAL_SEAL_HP);
   e.validShipSteps=Math.min(total,(e.validShipSteps??0)+n);

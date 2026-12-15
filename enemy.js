@@ -191,8 +191,10 @@ function damageEnemy(enemy, damage, attackType,rapid=false) {
   if(enemy.type.startsWith("impact"))return impactDamage(enemy,damage,attackType,rapid);
   if (enemy.recoveryLesson) return 0;
   if (enemy.alive && enemy.type==="finalBoss" && damage>0) return finalAcceptHit(enemy,attackType);
-  if (!enemy.alive || (!rapid&&enemy.hitTimer > 0) || damage <= 0 ||
-      (!canDamageEnemy(enemy, attackType)&&!(rapid&&attackType==="bullet"&&!isGimmickBoss(enemy)&&enemy.type!=="enduranceBoss"))) return 0;
+  if (!enemy.alive || (!rapid&&enemy.hitTimer > 0) || damage <= 0) return 0;
+  const permitted=canDamageEnemy(enemy,attackType);
+  if(!permitted&&!(rapid&&attackType==="bullet"&&!isGimmickBoss(enemy)&&enemy.type!=="enduranceBoss"))return 0;
+  if(!permitted)loseReplayBadge("legit");
 
   const lost = Math.min(enemy.hp, enemy.type === "sequenceBoss" ? 1 : shipDamage(damage));
   enemy.hp = Math.max(0,Number((enemy.hp-lost).toFixed(6)));

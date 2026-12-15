@@ -199,6 +199,7 @@ function damagePlayer(damage,checkedShip=false) {
   if(!checkedShip&&!shipIs("parry")&&shipIncoming())return 0;
   const lost = Math.min(player.hp, damage);
   player.hp -= lost;
+  if(lost>0)loseReplayBadge("noDamage");
   player.hitTimer = HIT_TIME;
   return lost;
 }

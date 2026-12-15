@@ -84,6 +84,7 @@ function impactDamage(e,n,source,rapid=false,wave=false){
     false;
   const piercing=rapid&&source==="bullet"&&impactHomingPierces(e);
   if(!valid&&!piercing)return 0;
+  if(!valid)loseReplayBadge("legit");
   const lost=Math.min(e.hp,["bud","resonance"].includes(source)?1:shipDamage(rapid||wave?n:1));
   e.hp=Math.max(0,Number((e.hp-lost).toFixed(6)));e.hitTimer=rapid?.075:.22;
   createHitEffect(impactCenter(e),e.y+e.h/2);

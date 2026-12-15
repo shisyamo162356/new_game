@@ -1,5 +1,5 @@
 
-/* Silent, video-based clear replays. Never share the fight or touch campaign saves. */
+/* Local clear replays of the fight, with a game-only audio track when supported. */
 const clearReplay=(()=>{
   const byId=id=>document.getElementById(id);
   const save=byId("replaySave"),status=byId("replayStatus");
@@ -28,6 +28,7 @@ const clearReplay=(()=>{
   }
   function closeArchive(){
     revision++;
+    replayBadgeUI.renderPreview(false);
     playerVideo.pause();playerVideo.removeAttribute("src");playerVideo.load();playerVideo.hidden=true;
     download.hidden=true;download.removeAttribute("href");
     if(currentUrl)URL.revokeObjectURL(currentUrl);
@@ -46,18 +47,27 @@ const clearReplay=(()=>{
     const link=document.createElement("a");link.href=url;link.download=fileName(r);link.click();
     setTimeout(()=>URL.revokeObjectURL(url),60000);
   }
-  async function openArchive(){
+  async function openArchive(developer=false){
     closeArchive();const token=revision;
+    replayBadgeUI.renderPreview(developer);
     list.replaceChildren();hint.textContent="読み込み中…";
     try{
       const rows=await records("readonly",s=>s.getAll());
       if(token!==revision)return;
-      hint.textContent=rows.length?"各ステージの最新保存1本。対戦画面の映像のみ（音声なし）。":"保存済みリプレイはありません。クリア画面から保存できます。";
+      hint.textContent=rows.length?"各ステージの最新保存1本。対戦画面とゲーム内音声。旧リプレイは無音です。":"保存済みリプレイはありません。クリア画面から保存できます。";
       for(const r of rows){
         const b=document.createElement("button");b.type="button";
         const level={easy:"イージー",normal:"ノーマル",hard:"ハード"}[r.level]||"";
         b.textContent="▶ STAGE "+r.stage+" "+stageName(r.stage)+" / "+level+" / "+new Date(r.at).toLocaleString("ja-JP");
-        b.addEventListener("click",()=>watch(r));list.append(b);
+        const audioLabel=typeof r.badges!=="object"||r.badges===null?"旧録画・バッジ未記録 / 無音":r.hasAudio?"ゲーム音付き":"無音";
+        b.textContent+=" / "+audioLabel;
+        b.setAttribute("aria-pressed","false");
+        if(r.badges)replayBadgeUI.decorate(b,r.badges);
+        b.addEventListener("click",()=>{
+          for(const item of list.querySelectorAll("button"))item.setAttribute("aria-pressed",String(item===b));
+          watch(r);
+        });
+        list.append(b);
       }
     }catch{if(token===revision)hint.textContent="このブラウザでは保存済みリプレイを読み出せません。";}
   }
@@ -79,9 +89,20 @@ const clearReplay=(()=>{
       const boardCtx=board.getContext("2d",{alpha:false});
       stream=board.captureStream(30);
       const options={videoBitsPerSecond:850000};
-      const mime=["video/webm;codecs=vp8","video/webm","video/mp4"].find(m=>MediaRecorder.isTypeSupported(m));
-      if(mime)options.mimeType=mime;
-      const rec=new MediaRecorder(stream,options);
+      const audio=typeof gameReplayAudioTrack==="function"?gameReplayAudioTrack():null;
+      const mimeFor=withAudio=> (withAudio?["video/webm;codecs=vp8,opus","video/webm","video/mp4"]:
+        ["video/webm;codecs=vp8","video/webm","video/mp4"]).find(m=>MediaRecorder.isTypeSupported(m));
+      if(audio)stream.addTrack(audio);
+      let rec;
+      try{
+        const mime=mimeFor(!!audio);
+        rec=new MediaRecorder(stream,{...options,...(audio?{audioBitsPerSecond:96000}:{}),...(mime?{mimeType:mime}:{})});
+      }catch(err){
+        if(!audio)throw err;
+        stream.removeTrack(audio);audio.stop();
+        const mime=mimeFor(false);
+        rec=new MediaRecorder(stream,{...options,...(mime?{mimeType:mime}:{})});
+      }
       const r={stage,level,board,boardCtx,stream,rec,chunks:[],bytes:0,at:0,lastFrame:-Infinity,done:false,keep:false};
       rec.ondataavailable=e=>{
         if(!e.data.size||(r.done&&!r.keep))return;
@@ -93,7 +114,7 @@ const clearReplay=(()=>{
         r.stream.getTracks().forEach(t=>t.stop());
         if(token!==generation){r.chunks.length=0;return;}
         if(r.keep&&r.chunks.length){
-          latest={stage:r.stage,level:r.level,at:r.at,blob:new Blob(r.chunks,{type:rec.mimeType||"video/webm"})};
+          latest={stage:r.stage,level:r.level,at:r.at,badges:r.badges,hasAudio:r.stream.getAudioTracks().length>0,blob:new Blob(r.chunks,{type:rec.mimeType||"video/webm"})};
           tell("保存すると、このステージの前のリプレイを置き換えます。",true);
         }else if(r.keep){tell("リプレイ動画を作れませんでした。");}
         r.chunks.length=0;
@@ -108,7 +129,7 @@ const clearReplay=(()=>{
   function leave(){
     if(run)stop(run,!!run.at);
   }
-  function frame(source,state){
+  function frame(source,state,badges){
     const r=run;if(!r)return;
     if(state==="title"||state==="gameover"){leave();return;}
     if(state==="pause"){if(r.rec.state==="recording")r.rec.pause();return;}
@@ -118,6 +139,8 @@ const clearReplay=(()=>{
       r.boardCtx.drawImage(source,0,0,r.board.width,r.board.height);r.lastFrame=now;
     }
     if(state==="win"&&!r.at){
+      if(!badges){stop(r,false);return;}
+      r.badges={noHeal:badges.noHeal===true,legit:badges.legit===true,noDamage:badges.noDamage===true};
       r.at=Date.now();tell("リプレイを準備中…");
       r.timer=setTimeout(()=>stop(r,true),450);
     }

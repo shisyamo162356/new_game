@@ -149,7 +149,7 @@ function healBulletOwner(b, lostHp) {
   if (restored <= 0) return;
   actor.hp += restored;
   createHealEffect(actor.x + actor.w / 2, actor.y + actor.h / 2, restored);
-  if(actor===player)playMenuCue("siphon");
+  if(actor===player){loseReplayBadge("noHeal");playMenuCue("siphon");}
 }
 
 // trueなら反射。以後の判定は次のフレームに回して二重判定を防ぐ。
