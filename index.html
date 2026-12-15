@@ -153,7 +153,9 @@
       <div class="deck-heading"><div><span class="eyebrow">SETTINGS / INPUT</span><h2 tabindex="-1">操作設定・キーコンフィグ</h2></div><button type="button" data-route="options">← オプション</button></div>
       <div class="input-settings">
         <label for="focusMode">低速移動の方式 <select id="focusMode"><option value="hold">押している間だけ</option><option value="toggle">押すたびに切り替え</option></select></label>
+        <p class="save-note">十字キー / 左スティック：選択・値の変更　｜　決定：A / ×　｜　戻る：B / ○</p>
         <p id="padStatus" class="save-note"></p>
+        <p id="padLastInput" class="save-note" style="min-height:1.3em"></p>
         <p>左スティックで移動、右スティックで照準。メニューは十字キーで移動、A / ×で決定、B / ○で戻る。マウス操作は固定で使えます。</p>
         <div class="input-binding-head"><b>操作</b><b>キーボード</b><b>コントローラー</b></div>
         <div id="inputBindings" class="input-bindings"></div>
@@ -265,6 +267,7 @@
     <script src="phasePractice.js"></script>
     <script src="shipSelect.js"></script>
     <script src="campaign.js"></script>
+    <script src="padMenu.js"></script>
     <script src="controls.js"></script>
     <script src="ships.js"></script>
     <script src="shipProgress.js"></script>

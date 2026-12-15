@@ -464,7 +464,7 @@ function loop(now) {
 
   last = now;
 
-  if(document.body.dataset.boot==="ready")controls.poll();
+  controls.poll();
   update(dt);
   flushStage2Shots();
   syncGameAudio();

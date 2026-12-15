@@ -222,3 +222,9 @@ body[data-boot="starting"] .front-nav button{animation:srBootReveal .31s ease ca
 .growth-subhead{margin:1.15rem 0 .5rem;font-size:.98rem}.growth-actions{margin-top:1rem;text-align:right}.growth-actions button{background:#22444b;border-color:#9adecd}
 @media(max-width:460px){.growth-pickup{gap:.52rem;padding:.47rem .52rem}.growth-badge{min-width:31px;font-size:.88rem}.growth-copy>span{font-size:.69rem}.growth-link{padding:.2rem}.growth-news .deck-heading h2{font-size:1.15rem}}
 @media(prefers-reduced-motion:no-preference){body[data-boot="starting"] .growth-pickup{animation:srBootReveal .24s ease .81s both}}
+
+/* Gamepad focus tracks the actual actionable button or field. */
+body[data-pad-ui="active"] :is(#bootGate,.campaign-deck,.pause-actions,.result-actions) :is(button,a,input,select,summary,video):focus{
+ outline:2px solid #ffda86;outline-offset:2px;box-shadow:0 0 0 4px #172436;
+}
+body[data-pad-ui="active"] :is(.stage-rail,.ship-rail){scroll-padding-inline:8px}
